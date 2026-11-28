@@ -73,6 +73,14 @@ export function ReasonTrail({ steps = [], startedAt = 0, elapsedMs = 0, pending 
   );
 }
 
+export function ToolGlyph({ kind, className = "h-3.5 w-3.5" }) {
+  return (
+    <svg viewBox="0 0 16 16" className={className} aria-hidden="true">
+      <path d={ICONS[kind] || ICONS.spark} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 function StepMark({ state, kind }) {
   const tone = state === "done" ? "var(--green)" : state === "pending" ? "var(--faint)" : "var(--amber)";
   return (

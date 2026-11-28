@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { markdownHtml } from "../markdown.js";
 import { presentTurn } from "../agentRun.js";
 import { useAppState } from "../AppState.jsx";
-import { PlanCard, ReasonTrail, planSteps } from "./ReasonTrail.jsx";
+import { PlanCard, ReasonTrail, ToolGlyph, planSteps } from "./ReasonTrail.jsx";
 
 export default function ChatView({ sessionId, extras = [] }) {
   const messages = extras.map(presentTurn).filter(Boolean);
@@ -80,6 +80,21 @@ function Bubble({ message }) {
           </details>
         )}
         {!message.pending && message.text && <div className="chat-md" dangerouslySetInnerHTML={{ __html: markdownHtml(message.text) }} />}
+        {!message.pending && message.actions?.length > 0 && (
+          <ul className="mt-3 space-y-1.5">
+            {message.actions.map((action, index) => (
+              <li key={`${action.kind}-${action.target}-${index}`} className="tool-row" style={{ animationDelay: `${index * 80}ms` }}>
+                <span className={`tool-glyph tool-glyph-${action.kind || "spark"}`} style={{ animationDelay: `${index * 80}ms` }}>
+                  <ToolGlyph kind={action.kind} />
+                </span>
+                <span className="min-w-0 text-[13px] leading-5 text-[var(--muted)]">
+                  {action.verb}
+                  {action.target ? <span className="tool-target">{action.target}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
         {!message.pending && message.mode === "plan" && <PlanCard steps={planSteps(message.text)} />}
       </div>
       {message.files?.length > 0 && (

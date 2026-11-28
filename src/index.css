@@ -226,6 +226,145 @@ textarea {
   }
 }
 
+.tool-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: toolRow 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tool-glyph {
+  display: inline-flex;
+  height: 22px;
+  width: 22px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: toolGlyph 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.tool-glyph-search {
+  animation-name: toolSearch;
+}
+
+.tool-glyph-eye {
+  animation-name: toolEye;
+}
+
+.tool-glyph-terminal {
+  animation-name: toolTerm;
+}
+
+.tool-glyph-pencil {
+  animation-name: toolPencil;
+}
+
+.tool-target {
+  display: inline-block;
+  margin-left: 6px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--stroke));
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  padding: 0 7px;
+  color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+@keyframes toolRow {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toolGlyph {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes toolSearch {
+  0% {
+    opacity: 0;
+    transform: scale(0.7) translate(-3px, -2px);
+  }
+  55% {
+    transform: scale(1.06) translate(2px, 1px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes toolEye {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  35% {
+    transform: scaleY(0.15);
+  }
+  55% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes toolTerm {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  55% {
+    opacity: 0.35;
+  }
+  70%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes toolPencil {
+  0% {
+    transform: rotate(-12deg) scale(0.8);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tool-row,
+  .tool-glyph,
+  .tool-glyph-search,
+  .tool-glyph-eye,
+  .tool-glyph-terminal,
+  .tool-glyph-pencil {
+    animation: none;
+  }
+}
+
 .note-check {
   animation: noteCheck 0.28s ease both;
 }

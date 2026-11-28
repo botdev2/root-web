@@ -44,15 +44,14 @@ export function presentTurn(message) {
   const hidden = raw.replace(/\[ops\][\s\S]*?\[\/ops\]\n?/g, "").replace(/\[ops-result\][\s\S]*?\[\/ops-result\]\n?/g, "").trim();
   if (message.role === "user" && (!hidden || /^Continue\.\s(?:If more Hub|Answer from these|The user's original)/.test(hidden))) return null;
   const { tools, cleaned } = parseOpsTools(hidden);
+  const text = cleaned.trim();
+  const actions = message.role === "assistant" && !message.trace?.length ? tools.map(actionFromCall).filter(Boolean) : [];
   if (message.trace?.length) {
-    const text = cleaned.trim();
     if (!text && message.role !== "assistant") return null;
-    return { ...message, text };
+    return { ...message, text, actions };
   }
-  const notes = tools.map(describeTool).filter(Boolean);
-  const text = [cleaned, ...notes].filter(Boolean).join("\n\n").trim();
-  if (!text) return null;
-  return { ...message, text };
+  if (!text && !actions.length) return null;
+  return { ...message, text, actions };
 }
 
 export function thinkingTitle(mode, step) {
@@ -572,6 +571,17 @@ function stripToolJson(text) {
     i += 1;
   }
   return out;
+}
+
+function actionFromCall(call) {
+  const line = describeTool(call);
+  if (!line) return null;
+  const { kind } = toolTitle(call);
+  const target = String(call.query || call.path || call.command || call.name || call.url || "")
+    .trim()
+    .slice(0, 80);
+  const verb = line.replace(/`[^`]*`\.?/, "").replace(/\.\s*$/, "").trim();
+  return { kind: kind || "spark", verb: verb || line.replace(/`/g, ""), target };
 }
 
 function describeTool(call) {

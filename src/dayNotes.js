@@ -54,6 +54,18 @@ export function remindLabel(note) {
   );
 }
 
+export function milesOpenNotes(notes) {
+  return (Array.isArray(notes) ? notes : [])
+    .filter((note) => note && !note.done && note.milesRemind && String(note.text || "").trim())
+    .slice()
+    .sort((left, right) => {
+      const leftAt = left.remindAt ? Date.parse(left.remindAt) : Number.MAX_SAFE_INTEGER;
+      const rightAt = right.remindAt ? Date.parse(right.remindAt) : Number.MAX_SAFE_INTEGER;
+      if (leftAt !== rightAt) return leftAt - rightAt;
+      return String(left.createdAt || "").localeCompare(String(right.createdAt || ""));
+    });
+}
+
 export function milesWorkQueue(notes, now = Date.now()) {
   return dueLocalNotes(notes, now)
     .slice()

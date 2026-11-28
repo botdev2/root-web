@@ -26,7 +26,7 @@ function remindOptions() {
   return slots;
 }
 
-export default function NotesView({ hubProjects = [], cloudSessions = [], onOpenChat, onOpenProject }) {
+export default function NotesView({ hubProjects = [], cloudSessions = [], onOpenChat, onOpenProject, onRun }) {
   const { address, isConnected } = useAccount();
   const {
     dayGoals,
@@ -47,6 +47,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
   const [suggestions, setSuggestions] = useState([]);
   const day = todayKey();
   const rows = useMemo(() => dayGoals.filter((item) => (item.part || "afternoon") === part), [dayGoals, part]);
+  const runnable = rows.filter((item) => !item.done && item.milesRemind);
   const chats = useMemo(() => {
     const list = Array.isArray(cloudSessions) ? cloudSessions : [];
     if (!projectId) return list.filter((item) => !item.archived).slice(0, 20);
@@ -184,8 +185,17 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
       </div>
 
       <Card className="mb-5 overflow-hidden p-0">
-        <div className="border-b border-[var(--stroke-soft)] px-4 py-3">
+        <div className="flex items-center justify-between gap-3 border-b border-[var(--stroke-soft)] px-4 py-3">
           <div className="text-[12px] text-[var(--faint)]">{DAY_PART_META[part].name} · {DAY_PART_META[part].range}</div>
+          {runnable.length > 0 && onRun && (
+            <button
+              type="button"
+              onClick={() => onRun(runnable)}
+              className="h-8 rounded-lg bg-[var(--accent)] px-3 text-[12px] text-[var(--bg)]"
+            >
+              Run undone
+            </button>
+          )}
         </div>
         <div className="divide-y divide-[var(--stroke-soft)]">
           {rows.length === 0 ? (
@@ -283,6 +293,15 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
                     >
                       {busy === "plan" ? "Writing…" : item.plan ? "Rewrite plan" : "Write plan"}
                     </button>
+                    {!item.done && item.milesRemind && onRun && (
+                      <button
+                        type="button"
+                        onClick={() => onRun([item])}
+                        className="inline-flex h-8 items-center rounded-lg bg-[var(--accent)] px-2.5 text-[12px] text-[var(--bg)]"
+                      >
+                        Run
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>

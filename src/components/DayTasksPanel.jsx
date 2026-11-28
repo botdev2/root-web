@@ -34,12 +34,13 @@ function attachLine(item) {
   return { kind: "none", label: "Unattached" };
 }
 
-export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink }) {
+export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink, onRun }) {
   const now = useNow();
   const [filter, setFilter] = useState(dayPartFromDate());
   const part = filter || dayPartFromDate(now);
   const rows = goals.filter((item) => (item.part || dayPartFromDate()) === part);
   const { open, done } = useMemo(() => orderNotes(rows), [rows]);
+  const runnable = open.filter((item) => item.milesRemind);
 
   return (
     <div className="mx-auto w-full max-w-[440px] px-1 pt-2 pb-4 text-center md:px-2 md:pt-6 md:pb-2">
@@ -83,6 +84,18 @@ export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink 
                 delay={0}
                 onToggle={onToggleGoal}
                 onOpen={onOpenLink}
+                onRun={onRun}
+                action={
+                  runnable.length > 0 && onRun ? (
+                    <button
+                      type="button"
+                      onClick={() => onRun(runnable)}
+                      className="rounded-full border border-[color-mix(in_srgb,var(--accent)_45%,var(--stroke))] px-2.5 py-0.5 text-[11px] text-[var(--accent)] hover:bg-[var(--hover)]"
+                    >
+                      Run undone
+                    </button>
+                  ) : null
+                }
               />
             )}
             {open.slice(1).map((item, index) => (
@@ -93,6 +106,7 @@ export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink 
                 delay={70 + index * 55}
                 onToggle={onToggleGoal}
                 onOpen={onOpenLink}
+                onRun={onRun}
               />
             ))}
             {done.length > 0 && (
@@ -118,15 +132,18 @@ export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink 
   );
 }
 
-function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen }) {
+function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen, onRun, action }) {
   const attach = attachLine(item);
   const remind = remindLabel(item);
   const linked = attach.kind !== "none";
   return (
     <div className="note-rise" style={{ animationDelay: `${delay}ms` }}>
       {kicker && (
-        <div className={`mb-1.5 px-1 text-[11px] tracking-[0.18em] ${lead ? "text-[var(--accent)]" : "text-[var(--faint)]"}`}>
-          {kicker.toUpperCase()}
+        <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
+          <div className={`text-[11px] tracking-[0.18em] ${lead ? "text-[var(--accent)]" : "text-[var(--faint)]"}`}>
+            {kicker.toUpperCase()}
+          </div>
+          {action}
         </div>
       )}
       <div
@@ -170,11 +187,23 @@ function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen }) {
               <Icon name={attach.kind === "chat" ? "chat" : attach.kind === "folder" ? "folder" : "link"} size={11} />
               <span className="truncate">{attach.label}</span>
             </button>
-            {remind && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--stroke))] px-2 py-0.5 text-[11px] text-[var(--accent)]">
+            {remind && !item.done && onRun ? (
+              <button
+                type="button"
+                title="Run this note now"
+                onClick={() => onRun([item])}
+                className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--stroke))] px-2 py-0.5 text-[11px] text-[var(--accent)] hover:bg-[var(--hover)]"
+              >
                 <Icon name="bell" size={11} />
                 {remind.replace(/^Miles · /, "")}
-              </span>
+              </button>
+            ) : (
+              remind && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--stroke))] px-2 py-0.5 text-[11px] text-[var(--accent)]">
+                  <Icon name="bell" size={11} />
+                  {remind.replace(/^Miles · /, "")}
+                </span>
+              )
             )}
           </div>
         </div>

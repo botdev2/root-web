@@ -1399,6 +1399,16 @@ export default function App() {
   };
   milesQueueRef.current = runMilesQueue;
 
+  const startMilesNotes = (notes) => {
+    const list = (Array.isArray(notes) ? notes : []).filter((item) => item?.id && item.text && !item.done && item.milesRemind);
+    if (!list.length) {
+      notice?.("No open Miles notes to run.");
+      return;
+    }
+    for (const item of list) milesTried.current.delete(item.id);
+    milesQueueRef.current(list);
+  };
+
   useEffect(() => {
     if (!isConnected || !address || !opsToken) return undefined;
     const timer = window.setInterval(() => scheduleRef.current(), 30000);
@@ -1717,6 +1727,7 @@ export default function App() {
                         /* local toggle still applies */
                       }
                     }}
+                    onRunMiles={startMilesNotes}
                     onOpenNoteLink={(item) => {
                       if (item?.conversationId) {
                         setSessionId(item.conversationId);
@@ -1807,6 +1818,7 @@ export default function App() {
                   <NotesView
                     hubProjects={listedProjects}
                     cloudSessions={cloudSessions}
+                    onRun={startMilesNotes}
                     onOpenChat={(id) => {
                       const row = cloudSessions.find((item) => item.id === id);
                       setSessionId(id);

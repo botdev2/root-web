@@ -1,7 +1,7 @@
 /** Day-note helpers shared by the clock, Notes view, and Miles. */
 
 import { dayPartFromDate } from "./dayClock.js";
-import { cleanWorker, workerById } from "./workers.js";
+import { cleanWorker, workerLabel } from "./workers.js";
 
 export function todayKey(date = new Date()) {
   const y = date.getFullYear();
@@ -44,12 +44,12 @@ export function noteLinkLabel(note) {
 
 export function remindLabel(note) {
   if (!note?.milesRemind) return "";
-  const person = workerById(note.worker) || workerById("ada");
-  if (!note.remindAt) return person.name + " will do this";
+  const label = workerLabel(note.worker);
+  if (!note.remindAt) return label + " will do this";
   const at = Date.parse(note.remindAt);
-  if (!Number.isFinite(at)) return person.name + " will do this";
+  if (!Number.isFinite(at)) return label + " will do this";
   const date = new Date(at);
-  return person.name + " · " + String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
+  return label + " · " + String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
 }
 
 export function milesOpenNotes(notes) {

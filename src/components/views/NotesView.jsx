@@ -167,7 +167,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
         <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">TODAY</div>
         <h1 className="mt-1 text-[28px] font-light tracking-[-0.02em]">{day}</h1>
         <p className="mt-1 max-w-[560px] text-[13.5px] leading-5 text-[var(--muted)]">
-          Assign a note to Ada, Wren, or Otto. Each keeps a record of the jobs they finish, and the avatar stays off while they work.
+          Assign a note to a role. Each role keeps a record of the jobs it finishes. The avatar stays off while they work.
         </p>
       </div>
 
@@ -316,12 +316,12 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
                           remindAt: next ? item.remindAt || null : null,
                         });
                       }}
-                      className={`h-8 rounded-lg border bg-[var(--input)] px-2 text-[12px] worker-${item.worker || "none"}`}
+                      className="h-8 rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-2 text-[12px]"
                     >
                       <option value="">Unassigned</option>
                       {WORKERS.map((person) => (
                         <option key={person.id} value={person.id}>
-                          {person.name} · {person.job}
+                          {person.job}
                         </option>
                       ))}
                     </select>
@@ -453,10 +453,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
           <div className="flex flex-wrap items-center gap-2">
             {WORKERS.map((person) => (
               <Ghost key={person.id} active={worker === person.id} onClick={() => setWorker((prev) => (prev === person.id ? "" : person.id))}>
-                <span className="inline-flex items-center gap-1.5">
-                  {person.name}
-                  <span className="text-[11px] opacity-70">{person.job}</span>
-                </span>
+                {person.job}
               </Ghost>
             ))}
             {worker && (
@@ -486,37 +483,39 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
 
 function TeamBoard({ records, onOpenChat }) {
   return (
-    <div className="mb-5 grid gap-2 sm:grid-cols-3">
-      {WORKERS.map((person) => {
-        const jobs = (records || []).filter((row) => row.worker === person.id).slice(0, 3);
-        return (
-          <div key={person.id} className={`worker-card worker-${person.id} rounded-2xl border p-3`}>
-            <div className="text-[11px] tracking-[0.16em] text-[var(--faint)]">{person.job.toUpperCase()}</div>
-            <div className="mt-0.5 text-[16px] text-[var(--ink)]">{person.name}</div>
-            <div className="mt-1 text-[12px] leading-4 text-[var(--muted)]">{person.brief}</div>
-            <div className="mt-2.5 space-y-1 border-t border-[var(--stroke-soft)] pt-2">
-              <div className="text-[10px] tracking-[0.14em] text-[var(--faint)]">RECORD</div>
-              {jobs.length === 0 ? (
-                <div className="text-[12px] text-[var(--faint)]">No jobs yet.</div>
-              ) : (
-                jobs.map((job) => (
-                  <button
-                    key={job.id}
-                    type="button"
-                    disabled={!job.conversationId}
-                    onClick={() => onOpenChat?.(job.conversationId)}
-                    className="block w-full text-left disabled:text-[var(--muted)]"
-                    title={job.summary || job.text}
-                  >
-                    <div className="truncate text-[12.5px] text-[var(--ink)]">{job.text}</div>
-                    {job.summary && <div className="truncate text-[11px] text-[var(--muted)]">{job.summary}</div>}
-                  </button>
-                ))
-              )}
-            </div>
-          </div>
-        );
-      })}
-    </div>
+    <Section title="Team">
+      <Card className="overflow-hidden p-0">
+        <div className="divide-y divide-[var(--stroke-soft)]">
+          {WORKERS.map((person) => {
+            const jobs = (records || []).filter((row) => row.worker === person.id).slice(0, 3);
+            return (
+              <div key={person.id} className="px-4 py-3.5">
+                <div className="flex items-baseline justify-between gap-3">
+                  <div className="text-[14px]">{person.job}</div>
+                  <div className="text-[12px] text-[var(--faint)]">{jobs.length ? jobs.length + " on record" : "No jobs yet"}</div>
+                </div>
+                <div className="mt-0.5 text-[12.5px] leading-5 text-[var(--muted)]">{person.brief}</div>
+                {jobs.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    {jobs.map((job) => (
+                      <button
+                        key={job.id}
+                        type="button"
+                        disabled={!job.conversationId}
+                        onClick={() => onOpenChat?.(job.conversationId)}
+                        className="block w-full truncate text-left text-[12.5px] text-[var(--muted)] hover:text-[var(--ink)] disabled:hover:text-[var(--muted)]"
+                        title={job.summary || job.text}
+                      >
+                        {job.text}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </Section>
   );
 }

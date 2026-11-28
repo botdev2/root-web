@@ -22,7 +22,7 @@ import {
   updateNote,
 } from "./glmChat.js";
 import { dueLocalNotes, milesWorkQueue, normalizeNote, todayKey } from "./dayNotes.js";
-import { workerById } from "./workers.js";
+import { workerById, workerLabel } from "./workers.js";
 import { dayPartFromDate } from "./dayClock.js";
 import { readCache, writeCache } from "./opsCache.js";
 import { claimOpsSession, createHubProject, deleteHubRepo, hubCloneUrl, hubRepoUrl, opsFetch, readOpsSession, repoLimit, reposForWallet, signOpsSession, walletKey, writeOpsSession } from "./opsApi.js";
@@ -1393,7 +1393,7 @@ export default function App() {
               pending: true,
               mode: "agent",
               startedAt: Date.now(),
-              trace: [{ title: person.name + " · " + (index + 1) + " of " + queue.length, state: "active", kind: "spark", detail: person.job }],
+              trace: [{ title: person.job + " · " + (index + 1) + " of " + queue.length, state: "active", kind: "spark", detail: "" }],
             },
           ],
         }));
@@ -1409,9 +1409,9 @@ export default function App() {
             title,
             text: [
               shown,
-              "You are " + person.name + ", the " + person.job.toLowerCase() + " on this desk. " + person.brief,
+              "You are the " + person.job.toLowerCase() + " on this desk. " + person.brief,
               "This job is assigned to you. Finish it in this chat and use the attached repository when there is one.",
-              "Reply in a few sentences, in your own voice, about what you changed. That reply is your record. Do not paste the file into the chat.",
+              "Reply in a few sentences about what you changed. That reply is the record. Do not paste the file into the chat.",
             ].join("\n\n"),
             brain: brainEnabled || {},
             files: Object.entries(tree)
@@ -1516,17 +1516,17 @@ export default function App() {
               })
               .catch(() => {});
           }
-          trackActivity(address, { type: "chat", label: person.name + " did · " + title, detail: note.projectLabel || "" });
+          trackActivity(address, { type: "chat", label: person.job + " did · " + title, detail: note.projectLabel || "" });
         } catch (error) {
           failed = note;
           const id = thread.id;
           setLocal((prev) => ({
             ...prev,
             [id]: (prev[id] || []).map((item) =>
-              item.id === replyId ? { role: "assistant", text: error.message || (workerById(note.worker)?.name || "Ada") + " could not finish this note." } : item,
+              item.id === replyId ? { role: "assistant", text: error.message || "The " + workerLabel(note.worker).toLowerCase() + " could not finish this note." } : item,
             ),
           }));
-          notice?.(error.message || (workerById(note.worker)?.name || "Ada") + " stopped on that note.");
+          notice?.(error.message || "The " + workerLabel(note.worker).toLowerCase() + " stopped on that note.");
           break;
         } finally {
           setSending(false);
@@ -2179,17 +2179,11 @@ export default function App() {
             <div className="text-[11px] tracking-[0.2em] text-[var(--faint)]">
               {milesWork.failed
                 ? "DAILY TASKS STOPPED"
-                : (workerById(milesWork.note?.worker)?.name || "Ada").toUpperCase() +
-                  " · " +
-                  milesWork.index +
-                  " OF " +
-                  milesWork.total}
+                : "DAILY TASKS · " + workerLabel(milesWork.note?.worker).toUpperCase() + " · " + milesWork.index + " OF " + milesWork.total}
             </div>
             <div className="mt-1.5 text-[14.5px] leading-5 text-[var(--ink)]">{milesWork.note?.text}</div>
             <div className="mt-1 text-[12px] text-[var(--muted)]">
-              {[workerById(milesWork.note?.worker)?.job, milesWork.note?.projectLabel, milesWork.note?.conversationTitle]
-                .filter(Boolean)
-                .join(" · ") || "Unattached"}
+              {[milesWork.note?.projectLabel, milesWork.note?.conversationTitle].filter(Boolean).join(" · ") || "Unattached"}
             </div>
             <div className="mt-3 flex gap-2">
               {milesWork.failed ? (
@@ -2435,7 +2429,7 @@ function MilesSpotlight({ focus, onStart, onGenerate, onCancel }) {
         style={{ width, transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`, opacity: focus.leaving ? 0 : 1 }}
       >
         <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">
-          {(workerById(focus.note?.worker)?.name || "Ada").toUpperCase()} · {workerById(focus.note?.worker)?.job?.toUpperCase() || "ENGINEER"} · {focus.index} OF {focus.total}
+          DAILY TASKS · {workerLabel(focus.note?.worker).toUpperCase()} · {focus.index} OF {focus.total}
         </div>
         <div className="mt-2 text-[22px] leading-7 tracking-[-0.02em] text-[var(--ink)]">{focus.note?.text}</div>
         {plan && <div className="mt-3 line-clamp-4 text-[13.5px] leading-5 text-[var(--muted)]">{plan}</div>}

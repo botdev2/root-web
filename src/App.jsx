@@ -1387,7 +1387,7 @@ export default function App() {
               pending: true,
               mode: "agent",
               startedAt: Date.now(),
-              trace: [{ title: "Miles · " + (index + 1) + " of " + queue.length, state: "active", kind: "spark", detail: "" }],
+              trace: [{ title: "Daily tasks · " + (index + 1) + " of " + queue.length, state: "active", kind: "spark", detail: "" }],
             },
           ],
         }));
@@ -2142,7 +2142,7 @@ export default function App() {
         <div className="absolute bottom-24 right-4 z-[70] w-[min(360px,92vw)] md:bottom-8">
           <div className="frost-panel note-rise rounded-2xl border border-[var(--stroke)] p-4 shadow-xl">
             <div className="text-[11px] tracking-[0.2em] text-[var(--faint)]">
-              {milesWork.failed ? "MILES STOPPED" : "MILES · " + milesWork.index + " OF " + milesWork.total}
+              {milesWork.failed ? "DAILY TASKS STOPPED" : "DAILY TASKS · " + milesWork.index + " OF " + milesWork.total}
             </div>
             <div className="mt-1.5 text-[14.5px] leading-5 text-[var(--ink)]">{milesWork.note?.text}</div>
             <div className="mt-1 text-[12px] text-[var(--muted)]">
@@ -2392,7 +2392,7 @@ function MilesSpotlight({ focus, onStart, onGenerate, onCancel }) {
         style={{ width, transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`, opacity: focus.leaving ? 0 : 1 }}
       >
         <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">
-          MILES · {focus.index} OF {focus.total}
+          DAILY TASKS · {focus.index} OF {focus.total}
         </div>
         <div className="mt-2 text-[22px] leading-7 tracking-[-0.02em] text-[var(--ink)]">{focus.note?.text}</div>
         {plan && <div className="mt-3 line-clamp-4 text-[13.5px] leading-5 text-[var(--muted)]">{plan}</div>}

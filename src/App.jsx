@@ -3,7 +3,9 @@ import { useAppKit } from "@reown/appkit/react";
 import { useAccount, useSignMessage } from "wagmi";
 import {
   archiveConversation,
+  createConversation,
   createNote,
+  draftNotes,
   listConversations,
   listDueNotes,
   listNotes,
@@ -184,6 +186,7 @@ export default function App() {
   const milesDrainOn = useRef(false);
   const milesStop = useRef(false);
   const milesQueueRef = useRef(async () => {});
+  const milesNameRef = useRef(null);
   const milesHelloRef = useRef(null);
   const dayGoalsRef = useRef(dayGoals);
   dayGoalsRef.current = dayGoals;
@@ -1265,7 +1268,8 @@ export default function App() {
     if (node?.scrollIntoView) node.scrollIntoView({ block: "center", behavior: "auto" });
     const box = node?.getBoundingClientRect?.();
     const from = box && box.width > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
-    setMilesFocus({ note, from, index, total, freshChat, leaving: false });
+    setMilesFocus({ note, from, index, total, freshChat, naming: freshChat, leaving: false });
+    if (freshChat) return;
     if (reduced) {
       await new Promise((resolve) => setTimeout(resolve, 160));
       setMilesFocus(null);
@@ -1274,6 +1278,12 @@ export default function App() {
     await new Promise((resolve) => setTimeout(resolve, 1500));
     setMilesFocus((prev) => (prev ? { ...prev, leaving: true } : prev));
     window.setTimeout(() => setMilesFocus(null), 560);
+  };
+
+  const finishMilesName = (title) => {
+    const resolve = milesNameRef.current;
+    milesNameRef.current = null;
+    resolve?.(title || "");
   };
 
   const runMilesQueue = async (notes) => {
@@ -1301,16 +1311,65 @@ export default function App() {
         const repo = note.projectId
           ? listedProjects.find((row) => row.id === note.projectId) || { id: note.projectId, label: note.projectLabel || "" }
           : null;
-        const title = String(note.text || "Note").slice(0, 42);
         const known = /^[a-f0-9]{24}$/.test(note.conversationId || "") && !isArchived(note.conversationId);
-        const pendingId = known ? note.conversationId : "miles-" + note.id;
-        const replyId = "miles-reply-" + note.id;
-        const thread = { id: pendingId };
         const freshChat = !known;
         await presentMilesTask(note, { index: index + 1, total: queue.length, freshChat });
-        setMilesWork({ note, index: index + 1, total: queue.length, freshChat });
+        let title = String(known ? note.conversationTitle || note.text : note.text || "Note").slice(0, 60);
+        let pendingId = known ? note.conversationId : "";
+        if (freshChat) {
+          const named = await new Promise((resolve) => {
+            milesNameRef.current = resolve;
+          });
+          if (!named) {
+            milesTried.current.delete(note.id);
+            setMilesFocus(null);
+            milesStop.current = true;
+            break;
+          }
+          title = String(named).trim().slice(0, 60);
+          let created;
+          try {
+            created = await createConversation(address, { title, projectId: repo?.id || note.projectId || "project" });
+          } catch (error) {
+            milesTried.current.delete(note.id);
+            setMilesFocus(null);
+            notice?.(error.message || "The chat could not be opened.");
+            milesStop.current = true;
+            break;
+          }
+          pendingId = created?.conversation?.id || "";
+          if (!/^[a-f0-9]{24}$/.test(pendingId)) {
+            milesTried.current.delete(note.id);
+            setMilesFocus(null);
+            notice?.("The chat could not be opened.");
+            milesStop.current = true;
+            break;
+          }
+          const opened = created.conversation;
+          setCloudSessions((prev) => {
+            const dropped = new Set(created.dropped || []);
+            const row = {
+              id: pendingId,
+              projectId: opened.projectId || repo?.id || note.projectId || "project",
+              title: opened.title || title,
+              updatedAt: opened.updatedAt || new Date().toISOString(),
+            };
+            return [row, ...prev.filter((item) => item.id !== pendingId && !dropped.has(item.id))].slice(0, convoMax);
+          });
+          setSessionId(pendingId);
+          setSessionTitle(opened.title || title);
+          setView("chat");
+          updateDayGoal?.(note.id, { conversationId: pendingId, conversationTitle: opened.title || title });
+          if (opsToken) updateNote(address, note.id, { conversationId: pendingId, conversationTitle: opened.title || title }).catch(() => {});
+          setMilesFocus((prev) => (prev ? { ...prev, naming: false, freshChat: false, leaving: true } : prev));
+          await new Promise((resolve) => setTimeout(resolve, 560));
+          setMilesFocus(null);
+        }
+        const replyId = "miles-reply-" + note.id;
+        const thread = { id: pendingId };
+        setMilesWork({ note: { ...note, conversationId: pendingId, conversationTitle: title }, index: index + 1, total: queue.length, freshChat: false });
         if (repo?.id) setOpsProjectId(repo.id);
-        setSessionTitle(freshChat ? title : note.conversationTitle || title);
+        setSessionTitle(title);
         setSessionId(pendingId);
         setView("chat");
         setSending(true);
@@ -1336,7 +1395,7 @@ export default function App() {
           const tree = (repo?.id && files?.[repo.id]) || {};
           const outcome = await runAgentTurn({
             address,
-            conversationId: known ? note.conversationId : "",
+            conversationId: pendingId,
             project: repo,
             token: readOpsSession(address),
             mode: "agent",
@@ -2062,7 +2121,23 @@ export default function App() {
           }}
         />
       )}
-      {milesFocus && <MilesSpotlight focus={milesFocus} />}
+      {milesFocus && (
+        <MilesSpotlight
+          focus={milesFocus}
+          onCancel={() => finishMilesName("")}
+          onStart={(title) => finishMilesName(title)}
+          onGenerate={async () => {
+            const note = milesFocus.note;
+            const data = await draftNotes(address, {
+              kind: "title",
+              text: note?.text || "",
+              projectLabel: note?.projectLabel || "",
+              instructions: note?.plan || "",
+            });
+            return String(data?.title || "").trim();
+          }}
+        />
+      )}
       {milesWork && !milesHello && !milesFocus && (
         <div className="absolute bottom-24 right-4 z-[70] w-[min(360px,92vw)] md:bottom-8">
           <div className="frost-panel note-rise rounded-2xl border border-[var(--stroke)] p-4 shadow-xl">
@@ -2288,7 +2363,7 @@ export default function App() {
   );
 }
 
-function MilesSpotlight({ focus }) {
+function MilesSpotlight({ focus, onStart, onGenerate, onCancel }) {
   const [zoomed, setZoomed] = useState(false);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -2311,9 +2386,9 @@ function MilesSpotlight({ focus }) {
     .join(" · ");
 
   return (
-    <div className={`miles-veil ${zoomed ? "is-on" : ""} ${focus.leaving ? "is-out" : ""}`} aria-hidden="true">
+    <div className={`miles-veil ${zoomed ? "is-on" : ""} ${focus.naming ? "is-naming" : ""} ${focus.leaving ? "is-out" : ""}`} aria-hidden={!focus.naming}>
       <div
-        className="miles-veil-card frost-panel"
+        className={`miles-veil-card frost-panel ${focus.naming ? "is-naming" : ""}`}
         style={{ width, transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`, opacity: focus.leaving ? 0 : 1 }}
       >
         <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">
@@ -2321,8 +2396,67 @@ function MilesSpotlight({ focus }) {
         </div>
         <div className="mt-2 text-[22px] leading-7 tracking-[-0.02em] text-[var(--ink)]">{focus.note?.text}</div>
         {plan && <div className="mt-3 line-clamp-4 text-[13.5px] leading-5 text-[var(--muted)]">{plan}</div>}
-        <div className="mt-4 text-[12px] text-[var(--accent)]">{where || "New chat"}</div>
+        <div className="mt-4 text-[12px] text-[var(--accent)]">{focus.naming ? "Name this chat to follow it" : where || "New chat"}</div>
+        {focus.naming && <MilesNameForm onStart={onStart} onGenerate={onGenerate} onCancel={onCancel} />}
       </div>
     </div>
+  );
+}
+
+function MilesNameForm({ onStart, onGenerate, onCancel }) {
+  const [value, setValue] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <form
+      className="pointer-events-auto mt-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const title = value.trim();
+        if (!title || busy) return;
+        onStart?.(title);
+      }}
+    >
+      <input
+        autoFocus
+        value={value}
+        onChange={(event) => setValue(event.target.value.slice(0, 60))}
+        placeholder="Chat name"
+        className="h-11 w-full rounded-xl border border-[var(--stroke)] bg-[var(--input)] px-3 text-[14px] outline-none"
+      />
+      {error && <div className="mt-2 text-[12px] text-[var(--muted)]">{error}</div>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setError("");
+            try {
+              const title = await onGenerate?.();
+              if (title) setValue(String(title).slice(0, 60));
+              else setError("Hamrin did not return a name.");
+            } catch (err) {
+              setError(err?.message || "Could not generate a name.");
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="h-9 rounded-xl border border-[var(--stroke)] px-3 text-[12.5px]"
+        >
+          {busy ? "Writing…" : "Generate"}
+        </button>
+        <button
+          type="submit"
+          disabled={!value.trim() || busy}
+          className="h-9 rounded-xl bg-[var(--accent)] px-3 text-[12.5px] text-[var(--bg)] disabled:opacity-40"
+        >
+          Start
+        </button>
+        <button type="button" onClick={() => onCancel?.()} className="h-9 px-2 text-[12.5px] text-[var(--muted)]">
+          Cancel
+        </button>
+      </div>
+    </form>
   );
 }

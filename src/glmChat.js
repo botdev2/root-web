@@ -46,6 +46,10 @@ export function listConversations(address) {
   return call("/v1/conversations", { address });
 }
 
+export function createConversation(address, body) {
+  return call("/v1/conversations", { address, method: "POST", body });
+}
+
 export function loadConversation(address, id) {
   return call("/v1/conversations/" + encodeURIComponent(id), { address });
 }

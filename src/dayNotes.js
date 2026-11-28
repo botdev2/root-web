@@ -1,6 +1,7 @@
 /** Day-note helpers shared by the clock, Notes view, and Miles. */
 
 import { dayPartFromDate } from "./dayClock.js";
+import { cleanWorker, workerById } from "./workers.js";
 
 export function todayKey(date = new Date()) {
   const y = date.getFullYear();
@@ -24,6 +25,7 @@ export function normalizeNote(row, fallbackPart = dayPartFromDate()) {
     conversationId: String(row.conversationId || ""),
     conversationTitle: String(row.conversationTitle || ""),
     milesRemind: Boolean(row.milesRemind),
+    worker: cleanWorker(row.worker, { fallback: row.milesRemind ? "ada" : "" }),
     remindAt: row.remindAt ? String(row.remindAt) : null,
     plan: String(row.plan || "").slice(0, 2000),
     createdAt: row.createdAt || "",
@@ -42,16 +44,12 @@ export function noteLinkLabel(note) {
 
 export function remindLabel(note) {
   if (!note?.milesRemind) return "";
-  if (!note.remindAt) return "Miles will do this";
+  const person = workerById(note.worker) || workerById("ada");
+  if (!note.remindAt) return person.name + " will do this";
   const at = Date.parse(note.remindAt);
-  if (!Number.isFinite(at)) return "Miles will do this";
+  if (!Number.isFinite(at)) return person.name + " will do this";
   const date = new Date(at);
-  return (
-    "Miles · " +
-    String(date.getHours()).padStart(2, "0") +
-    ":" +
-    String(date.getMinutes()).padStart(2, "0")
-  );
+  return person.name + " · " + String(date.getHours()).padStart(2, "0") + ":" + String(date.getMinutes()).padStart(2, "0");
 }
 
 export function milesOpenNotes(notes) {

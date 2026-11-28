@@ -9,6 +9,8 @@ import {
   listConversations,
   listDueNotes,
   listNotes,
+  listTeam,
+  saveWorkerRecord,
   loadConversation,
   pingPresence,
   readCredits,
@@ -20,6 +22,7 @@ import {
   updateNote,
 } from "./glmChat.js";
 import { dueLocalNotes, milesWorkQueue, normalizeNote, todayKey } from "./dayNotes.js";
+import { workerById } from "./workers.js";
 import { dayPartFromDate } from "./dayClock.js";
 import { readCache, writeCache } from "./opsCache.js";
 import { claimOpsSession, createHubProject, deleteHubRepo, hubCloneUrl, hubRepoUrl, opsFetch, readOpsSession, repoLimit, reposForWallet, signOpsSession, walletKey, writeOpsSession } from "./opsApi.js";
@@ -180,6 +183,7 @@ export default function App() {
   });
   const [milesHello, setMilesHello] = useState(null);
   const [milesWork, setMilesWork] = useState(null);
+  const [workerRecords, setWorkerRecords] = useState([]);
   const [milesFocus, setMilesFocus] = useState(null);
   const notesSynced = useRef("");
   const milesTried = useRef(new Set());
@@ -576,8 +580,9 @@ export default function App() {
     let cancelled = false;
     (async () => {
       try {
-        const data = await listNotes(address, day);
+        const [data, team] = await Promise.all([listNotes(address, day), listTeam(address).catch(() => ({ records: [] }))]);
         if (cancelled) return;
+        setWorkerRecords(Array.isArray(team.records) ? team.records : []);
         const remote = (data.notes || []).map((item) => normalizeNote(item)).filter(Boolean);
         if (remote.length) {
           setDayGoals?.(remote);
@@ -1293,7 +1298,7 @@ export default function App() {
     );
     if (!queue.length) return;
     if (credit && credit.remaining <= 0) {
-      notice?.("Hamrin credits are used up, so Miles cannot work the notes yet.");
+      notice?.("Hamrin credits are used up, so the team cannot work the notes yet.");
       return;
     }
     milesDrainOn.current = true;
@@ -1365,6 +1370,7 @@ export default function App() {
           await new Promise((resolve) => setTimeout(resolve, 560));
           setMilesFocus(null);
         }
+        const person = workerById(note.worker) || workerById("ada");
         const replyId = "miles-reply-" + note.id;
         const thread = { id: pendingId };
         setMilesWork({ note: { ...note, conversationId: pendingId, conversationTitle: title }, index: index + 1, total: queue.length, freshChat: false });
@@ -1387,7 +1393,7 @@ export default function App() {
               pending: true,
               mode: "agent",
               startedAt: Date.now(),
-              trace: [{ title: "Daily tasks · " + (index + 1) + " of " + queue.length, state: "active", kind: "spark", detail: "" }],
+              trace: [{ title: person.name + " · " + (index + 1) + " of " + queue.length, state: "active", kind: "spark", detail: person.job }],
             },
           ],
         }));
@@ -1401,7 +1407,12 @@ export default function App() {
             mode: "agent",
             allowTools: true,
             title,
-            text: shown + "\n\nFinish this note in this chat. Use the attached repository when there is one. Reply in a few sentences about what changed. Do not paste the file into the chat.",
+            text: [
+              shown,
+              "You are " + person.name + ", the " + person.job.toLowerCase() + " on this desk. " + person.brief,
+              "This job is assigned to you. Finish it in this chat and use the attached repository when there is one.",
+              "Reply in a few sentences, in your own voice, about what you changed. That reply is your record. Do not paste the file into the chat.",
+            ].join("\n\n"),
             brain: brainEnabled || {},
             files: Object.entries(tree)
               .map(([path, body]) => "### " + path + "\n" + String(body || "").slice(0, 1500))
@@ -1483,17 +1494,39 @@ export default function App() {
           });
           updateDayGoal?.(note.id, { done: true, conversationId: cloudId, conversationTitle: title });
           if (opsToken) updateNote(address, note.id, { done: true, conversationId: cloudId, conversationTitle: title }).catch(() => {});
-          trackActivity(address, { type: "chat", label: "Miles did · " + title, detail: note.projectLabel || "" });
+          const summary = String(result.text || "")
+            .replace(/```[\s\S]*?```/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+            .slice(0, 320);
+          const recordBody = {
+            worker: person.id,
+            noteId: note.id,
+            text: note.text,
+            summary: summary || "Finished " + note.text,
+            conversationId: cloudId,
+            conversationTitle: title,
+          };
+          setWorkerRecords((prev) => [{ ...recordBody, id: "local-" + note.id, createdAt: new Date().toISOString() }, ...prev].slice(0, 60));
+          if (opsToken) {
+            saveWorkerRecord(address, recordBody)
+              .then((saved) => {
+                if (!saved?.record) return;
+                setWorkerRecords((prev) => [saved.record, ...prev.filter((item) => item.id !== "local-" + note.id && item.id !== saved.record.id)].slice(0, 60));
+              })
+              .catch(() => {});
+          }
+          trackActivity(address, { type: "chat", label: person.name + " did · " + title, detail: note.projectLabel || "" });
         } catch (error) {
           failed = note;
           const id = thread.id;
           setLocal((prev) => ({
             ...prev,
             [id]: (prev[id] || []).map((item) =>
-              item.id === replyId ? { role: "assistant", text: error.message || "Miles could not finish this note." } : item,
+              item.id === replyId ? { role: "assistant", text: error.message || (workerById(note.worker)?.name || "Ada") + " could not finish this note." } : item,
             ),
           }));
-          notice?.(error.message || "Miles stopped on that note.");
+          notice?.(error.message || (workerById(note.worker)?.name || "Ada") + " stopped on that note.");
           break;
         } finally {
           setSending(false);
@@ -1502,7 +1535,7 @@ export default function App() {
       }
     } finally {
       milesDrainOn.current = false;
-      if (milesStop.current) notice?.("Miles stopped. The rest of the notes stay open.");
+      if (milesStop.current) notice?.("Stopped. The rest of the notes stay open.");
       if (!failed) setMilesWork(null);
       else setMilesWork((prev) => (prev ? { ...prev, failed: true } : prev));
     }
@@ -1512,7 +1545,7 @@ export default function App() {
   const startMilesNotes = (notes) => {
     const list = (Array.isArray(notes) ? notes : []).filter((item) => item?.id && item.text && !item.done && item.milesRemind);
     if (!list.length) {
-      notice?.("No open Miles notes to run.");
+      notice?.("No open notes are assigned to the team.");
       return;
     }
     for (const item of list) milesTried.current.delete(item.id);
@@ -1680,6 +1713,7 @@ export default function App() {
             conversationId: sessionId || "",
             conversationTitle: sessionTitle || "",
             milesRemind: note?.milesRemind !== false,
+            worker: note?.worker || "ada",
           });
           setDayTasksEnabled?.(true);
           if (!created || !opsToken || !address) return;
@@ -1928,6 +1962,7 @@ export default function App() {
                   <NotesView
                     hubProjects={listedProjects}
                     cloudSessions={cloudSessions}
+                    records={workerRecords}
                     onRun={startMilesNotes}
                     onOpenChat={(id) => {
                       const row = cloudSessions.find((item) => item.id === id);
@@ -2142,11 +2177,19 @@ export default function App() {
         <div className="absolute bottom-24 right-4 z-[70] w-[min(360px,92vw)] md:bottom-8">
           <div className="frost-panel note-rise rounded-2xl border border-[var(--stroke)] p-4 shadow-xl">
             <div className="text-[11px] tracking-[0.2em] text-[var(--faint)]">
-              {milesWork.failed ? "DAILY TASKS STOPPED" : "DAILY TASKS · " + milesWork.index + " OF " + milesWork.total}
+              {milesWork.failed
+                ? "DAILY TASKS STOPPED"
+                : (workerById(milesWork.note?.worker)?.name || "Ada").toUpperCase() +
+                  " · " +
+                  milesWork.index +
+                  " OF " +
+                  milesWork.total}
             </div>
             <div className="mt-1.5 text-[14.5px] leading-5 text-[var(--ink)]">{milesWork.note?.text}</div>
             <div className="mt-1 text-[12px] text-[var(--muted)]">
-              {[milesWork.note?.projectLabel, milesWork.note?.conversationTitle].filter(Boolean).join(" · ") || "Unattached"}
+              {[workerById(milesWork.note?.worker)?.job, milesWork.note?.projectLabel, milesWork.note?.conversationTitle]
+                .filter(Boolean)
+                .join(" · ") || "Unattached"}
             </div>
             <div className="mt-3 flex gap-2">
               {milesWork.failed ? (
@@ -2392,7 +2435,7 @@ function MilesSpotlight({ focus, onStart, onGenerate, onCancel }) {
         style={{ width, transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`, opacity: focus.leaving ? 0 : 1 }}
       >
         <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">
-          DAILY TASKS · {focus.index} OF {focus.total}
+          {(workerById(focus.note?.worker)?.name || "Ada").toUpperCase()} · {workerById(focus.note?.worker)?.job?.toUpperCase() || "ENGINEER"} · {focus.index} OF {focus.total}
         </div>
         <div className="mt-2 text-[22px] leading-7 tracking-[-0.02em] text-[var(--ink)]">{focus.note?.text}</div>
         {plan && <div className="mt-3 line-clamp-4 text-[13.5px] leading-5 text-[var(--muted)]">{plan}</div>}

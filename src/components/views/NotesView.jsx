@@ -3,6 +3,7 @@ import { useAccount } from "wagmi";
 import { useAppState } from "../../AppState.jsx";
 import { DAY_PART_META, DAY_PARTS, dayPartFromDate } from "../../dayClock.js";
 import { noteLinkLabel, remindLabel, todayKey } from "../../dayNotes.js";
+import { WORKERS } from "../../workers.js";
 import { createNote, draftNotes, removeNote, updateNote } from "../../glmChat.js";
 import { Icon } from "../Icons.jsx";
 import { Card, Field, Ghost, Page, Primary, Section } from "../ui.jsx";
@@ -26,7 +27,7 @@ function remindOptions() {
   return slots;
 }
 
-export default function NotesView({ hubProjects = [], cloudSessions = [], onOpenChat, onOpenProject, onRun }) {
+export default function NotesView({ hubProjects = [], cloudSessions = [], records = [], onOpenChat, onOpenProject, onRun }) {
   const { address, isConnected } = useAccount();
   const {
     dayGoals,
@@ -41,7 +42,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
   const [plan, setPlan] = useState("");
   const [projectId, setProjectId] = useState("");
   const [conversationId, setConversationId] = useState("");
-  const [milesRemind, setMilesRemind] = useState(false);
+  const [worker, setWorker] = useState("");
   const [remindAt, setRemindAt] = useState("");
   const [busy, setBusy] = useState("");
   const [suggestions, setSuggestions] = useState([]);
@@ -107,8 +108,9 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
       projectLabel: selectedProject?.label || "",
       conversationId: selectedChat?.id || "",
       conversationTitle: selectedChat?.title || "",
-      milesRemind,
-      remindAt: milesRemind ? remindAt || null : null,
+      milesRemind: Boolean(worker),
+      worker,
+      remindAt: worker ? remindAt || null : null,
       plan,
     });
     setDraft("");
@@ -164,10 +166,12 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
       <div className="mb-5">
         <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">TODAY</div>
         <h1 className="mt-1 text-[28px] font-light tracking-[-0.02em]">{day}</h1>
-        <p className="mt-1 max-w-[520px] text-[13.5px] leading-5 text-[var(--muted)]">
-          Notes live on your wallet day ledger. Attach a Hub project or chat. Miles runs the ones you mark, in chat, with the avatar off.
+        <p className="mt-1 max-w-[560px] text-[13.5px] leading-5 text-[var(--muted)]">
+          Assign a note to Ada, Wren, or Otto. Each keeps a record of the jobs they finish, and the avatar stays off while they work.
         </p>
       </div>
+
+      <TeamBoard records={records} onOpenChat={onOpenChat} />
 
       <div className="mb-4 flex flex-wrap gap-1">
         {partOptions().map((item) => (
@@ -302,23 +306,25 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
                         Run
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() =>
+                    <select
+                      value={item.worker || ""}
+                      onChange={(event) => {
+                        const next = event.target.value;
                         persistPatch(item.id, {
-                          milesRemind: !item.milesRemind,
-                          remindAt: !item.milesRemind ? item.remindAt || remindSlots[0]?.id || null : null,
-                        })
-                      }
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] ${
-                        item.milesRemind
-                          ? "border-[var(--accent)] text-[var(--accent)]"
-                          : "border-[var(--stroke)] text-[var(--muted)]"
-                      }`}
+                          worker: next,
+                          milesRemind: Boolean(next),
+                          remindAt: next ? item.remindAt || null : null,
+                        });
+                      }}
+                      className={`h-8 rounded-lg border bg-[var(--input)] px-2 text-[12px] worker-${item.worker || "none"}`}
                     >
-                      <Icon name="bell" size={13} />
-                      Miles
-                    </button>
+                      <option value="">Unassigned</option>
+                      {WORKERS.map((person) => (
+                        <option key={person.id} value={person.id}>
+                          {person.name} · {person.job}
+                        </option>
+                      ))}
+                    </select>
                     {item.milesRemind && (
                       <select
                         value={item.remindAt || ""}
@@ -395,7 +401,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
             <textarea
               value={plan}
               onChange={(event) => setPlan(event.target.value)}
-              placeholder="Instructions Miles should follow, or leave this for Hamrin to write."
+              placeholder="Instructions for the assigned assistant, or leave this for Hamrin to write."
               rows={4}
               className="w-full resize-y rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-3 py-2 text-[14px] leading-5 outline-none"
             />
@@ -445,13 +451,15 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
             </label>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Ghost active={milesRemind} onClick={() => setMilesRemind((prev) => !prev)}>
-              <span className="inline-flex items-center gap-1.5">
-                <Icon name="bell" size={13} />
-                Miles does this
-              </span>
-            </Ghost>
-            {milesRemind && (
+            {WORKERS.map((person) => (
+              <Ghost key={person.id} active={worker === person.id} onClick={() => setWorker((prev) => (prev === person.id ? "" : person.id))}>
+                <span className="inline-flex items-center gap-1.5">
+                  {person.name}
+                  <span className="text-[11px] opacity-70">{person.job}</span>
+                </span>
+              </Ghost>
+            ))}
+            {worker && (
               <select
                 value={remindAt}
                 onChange={(event) => setRemindAt(event.target.value)}
@@ -473,5 +481,42 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
         </Card>
       </Section>
     </Page>
+  );
+}
+
+function TeamBoard({ records, onOpenChat }) {
+  return (
+    <div className="mb-5 grid gap-2 sm:grid-cols-3">
+      {WORKERS.map((person) => {
+        const jobs = (records || []).filter((row) => row.worker === person.id).slice(0, 3);
+        return (
+          <div key={person.id} className={`worker-card worker-${person.id} rounded-2xl border p-3`}>
+            <div className="text-[11px] tracking-[0.16em] text-[var(--faint)]">{person.job.toUpperCase()}</div>
+            <div className="mt-0.5 text-[16px] text-[var(--ink)]">{person.name}</div>
+            <div className="mt-1 text-[12px] leading-4 text-[var(--muted)]">{person.brief}</div>
+            <div className="mt-2.5 space-y-1 border-t border-[var(--stroke-soft)] pt-2">
+              <div className="text-[10px] tracking-[0.14em] text-[var(--faint)]">RECORD</div>
+              {jobs.length === 0 ? (
+                <div className="text-[12px] text-[var(--faint)]">No jobs yet.</div>
+              ) : (
+                jobs.map((job) => (
+                  <button
+                    key={job.id}
+                    type="button"
+                    disabled={!job.conversationId}
+                    onClick={() => onOpenChat?.(job.conversationId)}
+                    className="block w-full text-left disabled:text-[var(--muted)]"
+                    title={job.summary || job.text}
+                  >
+                    <div className="truncate text-[12.5px] text-[var(--ink)]">{job.text}</div>
+                    {job.summary && <div className="truncate text-[11px] text-[var(--muted)]">{job.summary}</div>}
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

@@ -169,6 +169,14 @@ export function listDueNotes(address) {
   return call("/v1/notes?due=1", { address });
 }
 
+export function listTeam(address) {
+  return call("/v1/notes/team", { address });
+}
+
+export function saveWorkerRecord(address, body) {
+  return call("/v1/notes/team", { address, method: "POST", body });
+}
+
 export function createNote(address, body) {
   return call("/v1/notes", { address, method: "POST", body });
 }

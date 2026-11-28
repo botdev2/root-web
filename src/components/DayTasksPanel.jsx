@@ -196,13 +196,13 @@ function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen, onRun, actio
                 className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--stroke))] px-2 py-0.5 text-[11px] text-[var(--accent)] hover:bg-[var(--hover)]"
               >
                 <Icon name="bell" size={11} />
-                {remind.replace(/^Miles · /, "")}
+                {remind}
               </button>
             ) : (
               remind && (
                 <span className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--stroke))] px-2 py-0.5 text-[11px] text-[var(--accent)]">
                   <Icon name="bell" size={11} />
-                  {remind.replace(/^Miles · /, "")}
+                  {remind}
                 </span>
               )
             )}

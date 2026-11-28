@@ -165,6 +165,14 @@ textarea {
   animation: noteRise 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.worker-ada { --worker: #8eb7ff; }
+.worker-wren { --worker: #e2b15a; }
+.worker-otto { --worker: #7dcea0; }
+.worker-card {
+  border-color: color-mix(in srgb, var(--worker, var(--stroke)) 50%, var(--stroke));
+  background: color-mix(in srgb, var(--worker, transparent) 8%, transparent);
+}
+
 .miles-veil {
   position: fixed;
   inset: 0;

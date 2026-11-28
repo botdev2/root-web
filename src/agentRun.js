@@ -15,6 +15,7 @@ const GUIDE = [
   "The shell is bash inside the open repository. npm install, npm run build, and node script.js work. A command stops after two minutes, and a server is not left running. After you create or edit files, run setup such as npm install yourself with run_command. Do not tell the user to run a command unless it failed.",
   "Paths are relative. No leading slash, no .., no dot folders. Repository names are lowercase letters, numbers, and hyphens.",
   "Use the open repository when there is one. Commit real changes instead of only describing them. If nothing should change, answer in prose and do not emit a fence.",
+  "When the work is done, answer in a few sentences: which files changed and what they do. Do not paste the full file or the test source into the chat.",
 ].join("\n");
 
 export function parseOpsTools(text) {

@@ -13,8 +13,31 @@ function inline(value) {
     .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
 }
 
+function unwrapEscapedSource(source) {
+  let value = String(source || "").trim();
+  if (value.startsWith('"') && value.endsWith('"')) {
+    try {
+      const parsed = JSON.parse(value);
+      if (typeof parsed === "string") value = parsed;
+    } catch {
+      /* the quotes are part of the reply */
+    }
+  }
+  const escaped = (value.match(/\\n/g) || []).length;
+  const real = (value.match(/\n/g) || []).length;
+  if (escaped < 4 || real >= escaped) return value;
+  let out = value.replace(/\\r\\n/g, "\n").replace(/\\n/g, "\n").replace(/\\t/g, "  ");
+  out = out.replace(/^\{\s*\n/, "").replace(/\n\s*\}\s*$/, "");
+  if (/```/.test(out)) return out;
+  const trimmed = out.trim();
+  if (!/(?:^|\n)\s*(?:const |let |var |function |class |import |export |assert\.|describe\(|it\(|\/\/|\/\*)/.test(trimmed)) {
+    return out;
+  }
+  return "```js\n" + trimmed + "\n```";
+}
+
 export function markdownHtml(source) {
-  const text = String(source || "").replace(/\r\n/g, "\n");
+  const text = unwrapEscapedSource(source).replace(/\r\n/g, "\n");
   const blocks = [];
   const parts = text.split(/```/);
   parts.forEach((part, index) => {

@@ -1401,7 +1401,7 @@ export default function App() {
             mode: "agent",
             allowTools: true,
             title,
-            text: shown + "\n\nFinish this note in this chat. Use the attached repository when there is one.",
+            text: shown + "\n\nFinish this note in this chat. Use the attached repository when there is one. Reply in a few sentences about what changed. Do not paste the file into the chat.",
             brain: brainEnabled || {},
             files: Object.entries(tree)
               .map(([path, body]) => "### " + path + "\n" + String(body || "").slice(0, 1500))

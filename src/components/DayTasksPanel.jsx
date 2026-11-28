@@ -147,6 +147,7 @@ function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen, onRun, actio
         </div>
       )}
       <div
+        data-miles-note={item.id}
         className={`flex items-start gap-3 rounded-2xl border px-3 py-2.5 transition-colors ${
           lead
             ? "border-[color-mix(in_srgb,var(--accent)_45%,var(--stroke))] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]"

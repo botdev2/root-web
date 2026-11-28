@@ -93,6 +93,7 @@ export async function runAgentTurn({
   marketTape = "",
   onStatus,
   onTrace,
+  onConversation,
   onProject,
   onWrote,
   onRefresh,
@@ -157,6 +158,7 @@ export async function runAgentTurn({
       web,
     });
     convo = last.conversation?.id || convo;
+    if (last?.conversation?.id) onConversation?.(last.conversation);
     const thought = thoughtDetail(last);
     if (thought) {
       const active = [...steps].reverse().find((item) => item.kind === "spark" && item.state === "active") || steps[steps.length - 1];

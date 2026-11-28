@@ -178,6 +178,7 @@ export default function App() {
   });
   const [milesHello, setMilesHello] = useState(null);
   const [milesWork, setMilesWork] = useState(null);
+  const [milesFocus, setMilesFocus] = useState(null);
   const notesSynced = useRef("");
   const milesTried = useRef(new Set());
   const milesDrainOn = useRef(false);
@@ -1258,6 +1259,23 @@ export default function App() {
     }
   };
 
+  const presentMilesTask = async (note, { index, total, freshChat }) => {
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const node = document.querySelector(`[data-miles-note="${CSS.escape(String(note.id))}"]`);
+    if (node?.scrollIntoView) node.scrollIntoView({ block: "center", behavior: "auto" });
+    const box = node?.getBoundingClientRect?.();
+    const from = box && box.width > 0 ? { left: box.left, top: box.top, width: box.width, height: box.height } : null;
+    setMilesFocus({ note, from, index, total, freshChat, leaving: false });
+    if (reduced) {
+      await new Promise((resolve) => setTimeout(resolve, 160));
+      setMilesFocus(null);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    setMilesFocus((prev) => (prev ? { ...prev, leaving: true } : prev));
+    window.setTimeout(() => setMilesFocus(null), 560);
+  };
+
   const runMilesQueue = async (notes) => {
     if (milesDrainOn.current) return;
     const queue = (Array.isArray(notes) ? notes : milesWorkQueue(dayGoalsRef.current)).filter(
@@ -1287,9 +1305,12 @@ export default function App() {
         const known = /^[a-f0-9]{24}$/.test(note.conversationId || "") && !isArchived(note.conversationId);
         const pendingId = known ? note.conversationId : "miles-" + note.id;
         const replyId = "miles-reply-" + note.id;
-        setMilesWork({ note, index: index + 1, total: queue.length });
+        const thread = { id: pendingId };
+        const freshChat = !known;
+        await presentMilesTask(note, { index: index + 1, total: queue.length, freshChat });
+        setMilesWork({ note, index: index + 1, total: queue.length, freshChat });
         if (repo?.id) setOpsProjectId(repo.id);
-        setSessionTitle(title);
+        setSessionTitle(freshChat ? title : note.conversationTitle || title);
         setSessionId(pendingId);
         setView("chat");
         setSending(true);
@@ -1337,12 +1358,41 @@ export default function App() {
               recordCommit?.(projectRow.id, String(message || title).slice(0, 72));
             },
             onTrace: ({ steps, startedAt, elapsedMs }) => {
+              const id = thread.id;
               setLocal((prev) => ({
                 ...prev,
-                [pendingId]: (prev[pendingId] || []).map((item) =>
+                [id]: (prev[id] || []).map((item) =>
                   item.id === replyId ? { ...item, pending: true, trace: steps, startedAt, elapsedMs: elapsedMs || 0 } : item,
                 ),
               }));
+            },
+            onConversation: (conversation) => {
+              const id = conversation?.id;
+              if (!id || id === thread.id) return;
+              const previous = thread.id;
+              thread.id = id;
+              const chatTitle = conversation.title || title;
+              setSessionId(id);
+              setSessionTitle(chatTitle);
+              setLocal((prev) => {
+                const next = { ...prev, [id]: prev[previous] || prev[id] || [] };
+                if (previous !== id) delete next[previous];
+                return next;
+              });
+              setCloudSessions((prev) => {
+                const row = {
+                  id,
+                  projectId: conversation.projectId || repo?.id || note.projectId || "project",
+                  title: chatTitle,
+                  updatedAt: conversation.updatedAt || new Date().toISOString(),
+                };
+                return [row, ...prev.filter((item) => item.id !== id && item.id !== previous)].slice(0, convoMax);
+              });
+              setMilesWork((prev) =>
+                prev ? { ...prev, freshChat: false, note: { ...prev.note, conversationId: id, conversationTitle: chatTitle } } : prev,
+              );
+              updateDayGoal?.(note.id, { conversationId: id, conversationTitle: chatTitle });
+              if (opsToken) updateNote(address, note.id, { conversationId: id, conversationTitle: chatTitle }).catch(() => {});
             },
           });
           const result = outcome.result;
@@ -1359,7 +1409,7 @@ export default function App() {
             if (pendingId !== cloudId) delete next[pendingId];
             next[cloudId] = turns.length
               ? turns
-              : (prev[pendingId] || []).map((item) => (item.id === replyId ? { role: "assistant", text: result.text || "" } : item));
+              : (prev[cloudId] || prev[pendingId] || []).map((item) => (item.id === replyId ? { role: "assistant", text: result.text || "" } : item));
             return next;
           });
           if (result.credit) setCredit(result.credit);
@@ -1377,9 +1427,10 @@ export default function App() {
           trackActivity(address, { type: "chat", label: "Miles did · " + title, detail: note.projectLabel || "" });
         } catch (error) {
           failed = note;
+          const id = thread.id;
           setLocal((prev) => ({
             ...prev,
-            [pendingId]: (prev[pendingId] || []).map((item) =>
+            [id]: (prev[id] || []).map((item) =>
               item.id === replyId ? { role: "assistant", text: error.message || "Miles could not finish this note." } : item,
             ),
           }));
@@ -2011,7 +2062,8 @@ export default function App() {
           }}
         />
       )}
-      {milesWork && !milesHello && (
+      {milesFocus && <MilesSpotlight focus={milesFocus} />}
+      {milesWork && !milesHello && !milesFocus && (
         <div className="absolute bottom-24 right-4 z-[70] w-[min(360px,92vw)] md:bottom-8">
           <div className="frost-panel note-rise rounded-2xl border border-[var(--stroke)] p-4 shadow-xl">
             <div className="text-[11px] tracking-[0.2em] text-[var(--faint)]">
@@ -2232,6 +2284,45 @@ export default function App() {
       />
       <WalletSync />
       {unlockOpen && <SignupOverlay onClose={() => setUnlockOpen(false)} />}
+    </div>
+  );
+}
+
+function MilesSpotlight({ focus }) {
+  const [zoomed, setZoomed] = useState(false);
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      requestAnimationFrame(() => setZoomed(true));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focus.note?.id]);
+
+  const width = Math.min(520, window.innerWidth - 40);
+  const from = focus.from;
+  const targetX = (window.innerWidth - width) / 2;
+  const targetY = Math.max(72, Math.round(window.innerHeight * 0.2));
+  const shown = zoomed || focus.leaving;
+  const x = shown ? targetX : from ? from.left : targetX;
+  const y = shown ? targetY : from ? from.top : targetY + 36;
+  const scale = shown ? 1 : from?.width ? Math.min(1, from.width / width) : 0.92;
+  const plan = String(focus.note?.plan || "").trim();
+  const where = [focus.note?.projectLabel, focus.freshChat ? "New chat" : focus.note?.conversationTitle]
+    .filter(Boolean)
+    .join(" · ");
+
+  return (
+    <div className={`miles-veil ${zoomed ? "is-on" : ""} ${focus.leaving ? "is-out" : ""}`} aria-hidden="true">
+      <div
+        className="miles-veil-card frost-panel"
+        style={{ width, transform: `translate3d(${x}px, ${y}px, 0) scale(${scale})`, opacity: focus.leaving ? 0 : 1 }}
+      >
+        <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">
+          MILES · {focus.index} OF {focus.total}
+        </div>
+        <div className="mt-2 text-[22px] leading-7 tracking-[-0.02em] text-[var(--ink)]">{focus.note?.text}</div>
+        {plan && <div className="mt-3 line-clamp-4 text-[13.5px] leading-5 text-[var(--muted)]">{plan}</div>}
+        <div className="mt-4 text-[12px] text-[var(--accent)]">{where || "New chat"}</div>
+      </div>
     </div>
   );
 }

@@ -202,7 +202,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], onOpen
             <div className="px-4 py-8 text-center text-[13px] text-[var(--faint)]">No notes in this part yet.</div>
           ) : (
             rows.map((item) => (
-              <div key={item.id} className="flex items-start gap-3 px-4 py-3.5">
+              <div key={item.id} data-miles-note={item.id} className="flex items-start gap-3 px-4 py-3.5">
                 <button
                   type="button"
                   onClick={() => persistPatch(item.id, { done: !item.done })}

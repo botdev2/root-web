@@ -2,8 +2,8 @@ import { useMemo, useState } from "react";
 import { useAccount } from "wagmi";
 import { useAppState } from "../../AppState.jsx";
 import { DAY_PART_META, DAY_PARTS, dayPartFromDate } from "../../dayClock.js";
-import { noteLinkLabel, remindLabel, todayKey } from "../../dayNotes.js";
-import { WORKERS } from "../../workers.js";
+import { noteLinkLabel, todayKey } from "../../dayNotes.js";
+import { WORKERS, workerLabel } from "../../workers.js";
 import { createNote, draftNotes, removeNote, updateNote } from "../../glmChat.js";
 import { Icon } from "../Icons.jsx";
 import { Card, Field, Ghost, Page, Primary, Section } from "../ui.jsx";
@@ -27,7 +27,7 @@ function remindOptions() {
   return slots;
 }
 
-export default function NotesView({ hubProjects = [], cloudSessions = [], records = [], onOpenChat, onOpenProject, onRun }) {
+export default function NotesView({ hubProjects = [], cloudSessions = [], records = [], workingNoteId = "", onOpenChat, onOpenProject, onRun }) {
   const { address, isConnected } = useAccount();
   const {
     dayGoals,
@@ -167,11 +167,11 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
         <div className="text-[11px] tracking-[0.22em] text-[var(--faint)]">TODAY</div>
         <h1 className="mt-1 text-[28px] font-light tracking-[-0.02em]">{day}</h1>
         <p className="mt-1 max-w-[560px] text-[13.5px] leading-5 text-[var(--muted)]">
-          Assign a note to a role. Each role keeps a record of the jobs it finishes. The avatar stays off while they work.
+          Assign each note to a role. A project runs one task at a time, and the avatar stays off while a role is working.
         </p>
       </div>
 
-      <TeamBoard records={records} onOpenChat={onOpenChat} />
+      <TeamBoard records={records} notes={dayGoals} workingNoteId={workingNoteId} onOpenChat={onOpenChat} />
 
       <div className="mb-4 flex flex-wrap gap-1">
         {partOptions().map((item) => (
@@ -218,6 +218,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
                   {item.done ? "✓" : ""}
                 </button>
                 <div className="min-w-0 flex-1">
+                  <AssignLine item={item} workingNoteId={workingNoteId} notes={dayGoals} />
                   <div className={`text-[14.5px] leading-5 ${item.done ? "text-[var(--muted)] line-through" : ""}`}>
                     {item.text}
                   </div>
@@ -238,10 +239,10 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
                         {noteLinkLabel(item)}
                       </button>
                     )}
-                    {item.milesRemind && (
-                      <span className="inline-flex items-center gap-1 text-[var(--accent)]">
-                        <Icon name="bell" size={12} />
-                        {remindLabel(item)}
+                    {item.conversationId && item.projectLabel && item.projectLabel !== item.conversationTitle && (
+                      <span className="inline-flex items-center gap-1 text-[var(--muted)]">
+                        <Icon name="folder" size={12} />
+                        {item.projectLabel}
                       </span>
                     )}
                   </div>
@@ -481,20 +482,61 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
   );
 }
 
-function TeamBoard({ records, onOpenChat }) {
+function assignmentState(item, workingNoteId, notes) {
+  if (!item?.worker) return "";
+  if (item.id === workingNoteId) return "working";
+  const current = (notes || []).find((row) => row.id === workingNoteId);
+  if (current?.projectId && item.projectId && current.projectId === item.projectId && current.id !== item.id) return "waits";
+  return "assigned";
+}
+
+function AssignLine({ item, workingNoteId, notes }) {
+  if (item.done || !item.worker) return null;
+  const state = assignmentState(item, workingNoteId, notes);
+  const role = workerLabel(item.worker).toUpperCase();
+  const label = state === "working" ? "WORKING" : state === "waits" ? "WAITS" : "ASSIGNED";
+  return (
+    <div className={`mb-1 text-[11px] tracking-[0.16em] ${state === "working" ? "text-[var(--accent)]" : "text-[var(--faint)]"}`}>
+      {label} · {role}
+    </div>
+  );
+}
+
+function TeamBoard({ records, notes, workingNoteId, onOpenChat }) {
+  const open = (notes || []).filter((item) => item && !item.done && item.worker);
   return (
     <Section title="Team">
       <Card className="overflow-hidden p-0">
         <div className="divide-y divide-[var(--stroke-soft)]">
           {WORKERS.map((person) => {
-            const jobs = (records || []).filter((row) => row.worker === person.id).slice(0, 3);
+            const mine = open.filter((item) => item.worker === person.id);
+            const jobs = (records || []).filter((row) => row.worker === person.id).slice(0, 2);
             return (
               <div key={person.id} className="px-4 py-3.5">
                 <div className="flex items-baseline justify-between gap-3">
                   <div className="text-[14px]">{person.job}</div>
-                  <div className="text-[12px] text-[var(--faint)]">{jobs.length ? jobs.length + " on record" : "No jobs yet"}</div>
+                  <div className="text-[12px] text-[var(--faint)]">
+                    {mine.length ? mine.length + (mine.length === 1 ? " task" : " tasks") : "No tasks"}
+                  </div>
                 </div>
                 <div className="mt-0.5 text-[12.5px] leading-5 text-[var(--muted)]">{person.brief}</div>
+                {mine.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    {mine.map((item) => {
+                      const state = assignmentState(item, workingNoteId, notes);
+                      return (
+                        <div key={item.id} className="truncate text-[12.5px] text-[var(--ink)]">
+                          <span className={state === "working" ? "text-[var(--accent)]" : "text-[var(--faint)]"}>
+                            {state === "working" ? "Working" : state === "waits" ? "Waits" : "Assigned"}
+                          </span>
+                          {" · "}
+                          {item.text}
+                          {item.projectLabel ? " · " + item.projectLabel : ""}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 {jobs.length > 0 && (
                   <div className="mt-2 space-y-1">
                     {jobs.map((job) => (
@@ -503,10 +545,10 @@ function TeamBoard({ records, onOpenChat }) {
                         type="button"
                         disabled={!job.conversationId}
                         onClick={() => onOpenChat?.(job.conversationId)}
-                        className="block w-full truncate text-left text-[12.5px] text-[var(--muted)] hover:text-[var(--ink)] disabled:hover:text-[var(--muted)]"
+                        className="block w-full truncate text-left text-[12px] text-[var(--muted)] hover:text-[var(--ink)] disabled:hover:text-[var(--muted)]"
                         title={job.summary || job.text}
                       >
-                        {job.text}
+                        Record · {job.text}
                       </button>
                     ))}
                   </div>

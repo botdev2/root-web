@@ -188,6 +188,8 @@ export default function App() {
   const notesSynced = useRef("");
   const milesTried = useRef(new Set());
   const milesDrainOn = useRef(false);
+  const projectHold = useRef(new Set());
+  const milesPending = useRef([]);
   const milesStop = useRef(false);
   const milesQueueRef = useRef(async () => {});
   const milesNameRef = useRef(null);
@@ -1035,8 +1037,14 @@ export default function App() {
     const known = /^[a-f0-9]{24}$/.test(sessionId || "");
     const id = known ? sessionId : "pending-" + Date.now();
     const desk = view === "trades";
+    const writing = !desk && mode === "agent" && activeProject?.id;
+    if (writing && projectHold.current.has(activeProject.id)) {
+      notice((activeProject.label || "That project") + " already has a task running.");
+      return;
+    }
     const title = desk ? "Trades" : sessionTitle === "New Agent" && value ? value.slice(0, 42) : sessionTitle;
     const replyId = "glm-" + Date.now();
+    if (writing) projectHold.current.add(activeProject.id);
     setSending(true);
     setBusy({ sessionId: id, projectId: activeProject?.id || "" });
     setLocal((prev) => ({
@@ -1163,6 +1171,7 @@ export default function App() {
         [id]: (prev[id] || []).map((item) => (item.id === replyId ? { role: "assistant", text: error.message || "Hamrin 1.0 did not answer." } : item)),
       }));
     } finally {
+      if (writing) projectHold.current.delete(activeProject.id);
       setSending(false);
       setBusy(null);
     }
@@ -1184,8 +1193,10 @@ export default function App() {
     const token = readOpsSession(address);
     if (!token) throw new Error("Sign in with the connected wallet so the changes can be committed.");
     if (runLock.current.has(item.id)) return null;
-    runLock.current.add(item.id);
     const repo = listedProjects.find((row) => row.id === item.project) || activeProject;
+    if (repo?.id && projectHold.current.has(repo.id)) return null;
+    runLock.current.add(item.id);
+    if (repo?.id) projectHold.current.add(repo.id);
     setBusy({ sessionId: item.conversationId || item.id, projectId: repo?.id || "" });
     const title = item.title || "Automation";
     try {
@@ -1250,6 +1261,7 @@ export default function App() {
       finishAutomationRun?.(item, { ok: false, detail: error.message || "The run failed.", log: error.message || "The run failed." });
       throw error;
     } finally {
+      if (repo?.id) projectHold.current.delete(repo.id);
       runLock.current.delete(item.id);
       setBusy(null);
     }
@@ -1291,7 +1303,7 @@ export default function App() {
     resolve?.(title || "");
   };
 
-  const runMilesQueue = async (notes) => {
+  const runMilesQueue = async (notes, { announce = false } = {}) => {
     if (milesDrainOn.current) return;
     const queue = (Array.isArray(notes) ? notes : milesWorkQueue(dayGoalsRef.current)).filter(
       (item) => item?.id && item.text && !item.done && !milesTried.current.has(item.id),
@@ -1308,10 +1320,16 @@ export default function App() {
     setDayTasksEnabled?.(true);
     setMode?.("agent");
     let failed = null;
+    let skippedLabel = "";
     try {
       for (let index = 0; index < queue.length; index += 1) {
         if (milesStop.current) break;
         const note = queue[index];
+        if (note.projectId && projectHold.current.has(note.projectId)) {
+          skippedLabel = note.projectLabel || "That project";
+          continue;
+        }
+        if (note.projectId) projectHold.current.add(note.projectId);
         milesTried.current.add(note.id);
         const repo = note.projectId
           ? listedProjects.find((row) => row.id === note.projectId) || { id: note.projectId, label: note.projectLabel || "" }
@@ -1327,6 +1345,7 @@ export default function App() {
           });
           if (!named) {
             milesTried.current.delete(note.id);
+            if (note.projectId) projectHold.current.delete(note.projectId);
             setMilesFocus(null);
             milesStop.current = true;
             break;
@@ -1337,6 +1356,7 @@ export default function App() {
             created = await createConversation(address, { title, projectId: repo?.id || note.projectId || "project" });
           } catch (error) {
             milesTried.current.delete(note.id);
+            if (note.projectId) projectHold.current.delete(note.projectId);
             setMilesFocus(null);
             notice?.(error.message || "The chat could not be opened.");
             milesStop.current = true;
@@ -1345,6 +1365,7 @@ export default function App() {
           pendingId = created?.conversation?.id || "";
           if (!/^[a-f0-9]{24}$/.test(pendingId)) {
             milesTried.current.delete(note.id);
+            if (note.projectId) projectHold.current.delete(note.projectId);
             setMilesFocus(null);
             notice?.("The chat could not be opened.");
             milesStop.current = true;
@@ -1529,15 +1550,19 @@ export default function App() {
           notice?.(error.message || "The " + workerLabel(note.worker).toLowerCase() + " stopped on that note.");
           break;
         } finally {
+          if (note.projectId) projectHold.current.delete(note.projectId);
           setSending(false);
           setBusy(null);
         }
       }
+      if (announce && skippedLabel) notice?.(skippedLabel + " already has a task running. The next one waits.");
     } finally {
       milesDrainOn.current = false;
       if (milesStop.current) notice?.("Stopped. The rest of the notes stay open.");
       if (!failed) setMilesWork(null);
       else setMilesWork((prev) => (prev ? { ...prev, failed: true } : prev));
+      const extra = milesPending.current.splice(0);
+      if (extra.length && !milesStop.current && !failed) milesQueueRef.current(extra, { announce: true });
     }
   };
   milesQueueRef.current = runMilesQueue;
@@ -1549,7 +1574,22 @@ export default function App() {
       return;
     }
     for (const item of list) milesTried.current.delete(item.id);
-    milesQueueRef.current(list);
+    if (milesDrainOn.current) {
+      const blocked = list.find((item) => item.projectId && projectHold.current.has(item.projectId));
+      milesPending.current.push(...list);
+      notice?.(
+        blocked
+          ? (blocked.projectLabel || "That project") + " already has a task running. This one waits until it finishes."
+          : "A task is already running. This one waits until it finishes.",
+      );
+      return;
+    }
+    const blocked = list.find((item) => item.projectId && projectHold.current.has(item.projectId));
+    if (blocked && list.every((item) => !item.projectId || projectHold.current.has(item.projectId))) {
+      notice?.((blocked.projectLabel || "That project") + " already has a task running.");
+      return;
+    }
+    milesQueueRef.current(list, { announce: true });
   };
 
   useEffect(() => {
@@ -1871,6 +1911,7 @@ export default function App() {
                         /* local toggle still applies */
                       }
                     }}
+                    workingNoteId={milesWork?.note?.id || ""}
                     onRunMiles={startMilesNotes}
                     onOpenNoteLink={(item) => {
                       if (item?.conversationId) {
@@ -1963,6 +2004,7 @@ export default function App() {
                     hubProjects={listedProjects}
                     cloudSessions={cloudSessions}
                     records={workerRecords}
+                    workingNoteId={milesWork?.note?.id || ""}
                     onRun={startMilesNotes}
                     onOpenChat={(id) => {
                       const row = cloudSessions.find((item) => item.id === id);

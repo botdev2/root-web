@@ -3,7 +3,8 @@ import DayRing from "./DayRing.jsx";
 import { Icon } from "./Icons.jsx";
 import useNow from "../hooks/useNow.js";
 import { DAY_PART_META, dayPartFromDate, formatClock, formatDateLine } from "../dayClock.js";
-import { noteLinkLabel, remindLabel } from "../dayNotes.js";
+import { noteLinkLabel } from "../dayNotes.js";
+import { workerLabel } from "../workers.js";
 
 function stamp(value) {
   const at = Date.parse(value || "");
@@ -34,13 +35,14 @@ function attachLine(item) {
   return { kind: "none", label: "Unattached" };
 }
 
-export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink, onRun }) {
+export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink, onRun, workingNoteId = "" }) {
   const now = useNow();
   const [filter, setFilter] = useState(dayPartFromDate());
   const part = filter || dayPartFromDate(now);
   const rows = goals.filter((item) => (item.part || dayPartFromDate()) === part);
   const { open, done } = useMemo(() => orderNotes(rows), [rows]);
   const runnable = open.filter((item) => item.milesRemind);
+  const working = goals.find((item) => item.id === workingNoteId) || null;
 
   return (
     <div className="mx-auto w-full max-w-[440px] px-1 pt-2 pb-4 text-center md:px-2 md:pt-6 md:pb-2">
@@ -85,6 +87,8 @@ export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink,
                 onToggle={onToggleGoal}
                 onOpen={onOpenLink}
                 onRun={onRun}
+                workingId={workingNoteId}
+                busyProjectId={working?.projectId || ""}
                 action={
                   runnable.length > 0 && onRun ? (
                     <button
@@ -107,6 +111,8 @@ export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink,
                 onToggle={onToggleGoal}
                 onOpen={onOpenLink}
                 onRun={onRun}
+                workingId={workingNoteId}
+                busyProjectId={working?.projectId || ""}
               />
             ))}
             {done.length > 0 && (
@@ -132,9 +138,11 @@ export default function DayTasksPanel({ goals, onToggleGoal, onEdit, onOpenLink,
   );
 }
 
-function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen, onRun, action }) {
+function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen, onRun, action, workingId = "", busyProjectId = "" }) {
   const attach = attachLine(item);
-  const remind = remindLabel(item);
+  const role = item.worker ? workerLabel(item.worker) : "";
+  const working = item.id === workingId;
+  const waits = Boolean(role && !working && item.projectId && busyProjectId && item.projectId === busyProjectId);
   const linked = attach.kind !== "none";
   return (
     <div className="note-rise" style={{ animationDelay: `${delay}ms` }}>
@@ -165,6 +173,11 @@ function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen, onRun, actio
           {item.done ? <span className="note-check text-[11px] leading-none">✓</span> : ""}
         </button>
         <div className="min-w-0 flex-1">
+          {role && (
+            <div className={`mb-1 text-[11px] tracking-[0.16em] ${working ? "text-[var(--accent)]" : "text-[var(--faint)]"}`}>
+              {working ? "WORKING" : waits ? "WAITS" : "ASSIGNED"} · {role.toUpperCase()}
+            </div>
+          )}
           <button
             type="button"
             onClick={() => onToggle?.(item.id)}
@@ -188,23 +201,16 @@ function NoteRow({ item, kicker, lead, delay = 0, onToggle, onOpen, onRun, actio
               <Icon name={attach.kind === "chat" ? "chat" : attach.kind === "folder" ? "folder" : "link"} size={11} />
               <span className="truncate">{attach.label}</span>
             </button>
-            {remind && !item.done && onRun ? (
+            {role && !item.done && onRun && (
               <button
                 type="button"
-                title="Run this note now"
+                title={waits ? "This project already has a task running" : "Run this note now"}
                 onClick={() => onRun([item])}
                 className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--stroke))] px-2 py-0.5 text-[11px] text-[var(--accent)] hover:bg-[var(--hover)]"
               >
                 <Icon name="bell" size={11} />
-                {remind}
+                {working ? "Working" : waits ? "Waiting" : "Run"}
               </button>
-            ) : (
-              remind && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_40%,var(--stroke))] px-2 py-0.5 text-[11px] text-[var(--accent)]">
-                  <Icon name="bell" size={11} />
-                  {remind}
-                </span>
-              )
             )}
           </div>
         </div>

@@ -15,7 +15,7 @@ const MARKET_CHIPS = [
   "Is PALM holding its ground versus BTC on this tape?",
 ];
 
-export default function HomeView({ onChip, onTemplates, onShip, onShipDemo, clockOn, project, marketOn = false, onNotes, onToggleGoal, onOpenNoteLink, onRunMiles }) {
+export default function HomeView({ onChip, onTemplates, onShip, onShipDemo, clockOn, project, marketOn = false, onNotes, onToggleGoal, onOpenNoteLink, onRunMiles, workingNoteId = "" }) {
   const { dayGoals, toggleDayGoal } = useAppState();
 
   return (
@@ -28,6 +28,7 @@ export default function HomeView({ onChip, onTemplates, onShip, onShipDemo, cloc
             onEdit={onNotes}
             onOpenLink={onOpenNoteLink}
             onRun={onRunMiles}
+            workingNoteId={workingNoteId}
           />
         ) : (
           <div className="max-w-[560px] text-center">

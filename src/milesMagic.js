@@ -5,6 +5,7 @@
 
 const THEMES = [
   ["nvidia", /\bnvidia\b/i],
+  ["christmas", /\b(?:christmas|xmas)\b/i],
   ["palm-market", /\b(?:palm\s*)?market(?:\s*mode)?\b/i],
   ["default", /\bdefault\b/i],
   ["serenity", /\bserenity\b/i],
@@ -116,6 +117,9 @@ export function milesIntent(raw) {
   }
   if (/\bnvidia\b/.test(lower)) {
     return say("NVIDIA theme with Jensen.", { theme: "nvidia" });
+  }
+  if (/\b(christmas|xmas)\b/.test(lower)) {
+    return say("Christmas theme.", { theme: "christmas" });
   }
   for (const [id, re] of THEMES) {
     if (!re.test(text)) continue;

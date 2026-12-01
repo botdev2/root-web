@@ -672,6 +672,40 @@ THEMES.push({
   },
 });
 
+THEMES.push({
+  id: "christmas",
+  name: "Christmas",
+  description: "Snow, string lights, and the palm under a teal moon",
+  isDark: true,
+  wallpaper: true,
+  wallpaperId: "christmas-palm",
+  swatches: ["#062830", "#E31B2A", "#F2C56B", "#2F8F5B"],
+  vars: {
+    "--bg": "#062830",
+    "--top": "#08323A",
+    "--sidebar": "#07262D",
+    "--sidebar-sel": "#1A3E36",
+    "--panel": "#0B333C",
+    "--panel-soft": "#0E3C46",
+    "--input": "#041C22",
+    "--stroke": "#1E5560",
+    "--stroke-soft": "#143F48",
+    "--ink": "#F4F8F6",
+    "--muted": "#B7CBC4",
+    "--faint": "#7E9A93",
+    "--accent": "#E31B2A",
+    "--accent-soft": "#3A161C",
+    "--hover": "#143840",
+    "--tab": "#1A4540",
+    "--code": "#04191E",
+    "--bubble": "#123840",
+    "--green": "#3D9A62",
+    "--amber": "#F2C56B",
+    "--rose": "#E31B2A",
+    "--shell": "linear-gradient(165deg, #083844, #062830 48%, #123028)",
+  },
+});
+
 THEMES.push(
   ...[
     { id: "aurora", name: "Aurora", description: "Northern lights over black ice", isDark: true, bg: "#0B1418", ink: "#E4F5EF", accent: "#5CE0B8", rose: "#B58AE0", tint: "#5CE0B8" },
@@ -884,6 +918,14 @@ export const WALLPAPERS = [
   { id: "default", name: "Nordic", src: "/default-wallpaper.png" },
   { id: "storm", name: "Storm ocean", src: "/wallpaper.png" },
   { id: "serenity", name: "Serenity", src: "/serenity-wallpaper.jpg" },
+  {
+    id: "christmas-palm",
+    name: "Christmas",
+    detail: "Snow, lights, and the palm",
+    src: "/wallpapers/christmas-palm.jpg",
+    thumb: "/wallpapers/thumb/christmas-palm.jpg",
+    uhd: false,
+  },
   { id: "morning", name: "Morning", src: "/morning-wallpaper.png" },
   {
     id: "jensen-huang",

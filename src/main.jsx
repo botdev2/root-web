@@ -22,11 +22,10 @@ if (isTV) {
   });
 } else if (isThesis) {
   document.documentElement.setAttribute("data-paper", "1");
-  Promise.all([import("./thesis.js"), import("./components/PaperPage.jsx")]).then(([thesis, page]) => {
-    const PaperPage = page.default;
+  import("./components/ThesisPage.jsx").then(({ default: ThesisPage }) => {
     root.render(
       <StrictMode>
-        <PaperPage doc={thesis.THESIS_DOC} />
+        <ThesisPage />
       </StrictMode>,
     );
   });

@@ -14,6 +14,7 @@ import "../paper.css";
 
 const LINKS = [
   { href: "/", label: "harness" },
+  { href: "/thesis", label: "thesis" },
   { href: "https://ops.palmaierc.com", label: "ops" },
   { href: "https://useroot.sh", label: "useroot.sh" },
 ];
@@ -32,33 +33,23 @@ const RECORDS = [
   { icon: "globe", title: "Network", body: "Address, time, browser" },
 ];
 
-export default function PaperPage({ doc }) {
-  const chapters = doc?.chapters || PAPER;
-  const series = doc?.series || PAPER_SERIES;
-  const title = doc?.title || PAPER_TITLE;
-  const author = doc?.author || PAPER_AUTHOR;
-  const date = doc?.date || PAPER_DATE;
-  const keywords = doc?.keywords || PAPER_KEYWORDS;
-  const abstract = doc?.abstract || PAPER_ABSTRACT;
-  const book = doc?.book || "Remaining private";
-  const label = doc?.label || "Paper";
-  const cards = doc?.cards || (doc ? null : RECORDS);
-  const [active, setActive] = useState(chapters[0].id);
+export default function PaperPage() {
+  const [active, setActive] = useState(PAPER[0].id);
   const [navOpen, setNavOpen] = useState(false);
-  const activeChapter = chapters.find((chapter) => chapter.id === active) || chapters.find((chapter) => chapter.parts?.some((part) => part.id === active)) || chapters[0];
+  const activeChapter = PAPER.find((chapter) => chapter.id === active) || PAPER.find((chapter) => chapter.parts?.some((part) => part.id === active)) || PAPER[0];
 
   const headings = useMemo(() => {
     const list = [];
-    chapters.forEach((chapter) => {
+    PAPER.forEach((chapter) => {
       list.push(chapter.id);
       chapter.parts?.forEach((part) => list.push(part.id));
     });
     return list;
-  }, [chapters]);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-paper", "1");
-    document.title = title;
+    document.title = PAPER_TITLE;
     const nodes = headings.map((id) => document.getElementById(id)).filter(Boolean);
     const io = new IntersectionObserver(
       (entries) => {
@@ -74,16 +65,11 @@ export default function PaperPage({ doc }) {
       io.disconnect();
       document.documentElement.removeAttribute("data-paper");
     };
-  }, [headings, title]);
+  }, [headings]);
 
-  const chapterIndex = chapters.findIndex((chapter) => chapter.id === activeChapter.id);
-  const prev = chapterIndex > 0 ? chapters[chapterIndex - 1] : null;
-  const next = chapterIndex < chapters.length - 1 ? chapters[chapterIndex + 1] : null;
-  const links = [
-    ...LINKS.slice(0, 1),
-    doc ? { href: "/paper", label: "paper" } : { href: "/thesis", label: "thesis" },
-    ...LINKS.slice(1),
-  ];
+  const chapterIndex = PAPER.findIndex((chapter) => chapter.id === activeChapter.id);
+  const prev = chapterIndex > 0 ? PAPER[chapterIndex - 1] : null;
+  const next = chapterIndex < PAPER.length - 1 ? PAPER[chapterIndex + 1] : null;
   const philosophy = PAPER.find((chapter) => chapter.id === "linkability");
 
   return (
@@ -94,15 +80,15 @@ export default function PaperPage({ doc }) {
           <img src="/palm.png" alt="" />
           <span>
             <strong>/root</strong>
-            <small>{label}</small>
+            <small>Paper</small>
           </span>
         </a>
         <div className="gb-book">
           <Icon name="book" size={14} />
-          {book}
+          Remaining private
         </div>
         <nav className="gb-nav" aria-label="Contents">
-          {chapters.map((chapter) => (
+          {PAPER.map((chapter) => (
             <div key={chapter.id} className="gb-nav-group">
               <a
                 href={`#${chapter.id}`}
@@ -125,7 +111,7 @@ export default function PaperPage({ doc }) {
           ))}
         </nav>
         <div className="gb-side-foot">
-          {series} · {APP_VERSION}
+          {PAPER_SERIES} · {APP_VERSION}
         </div>
       </aside>
 
@@ -137,12 +123,12 @@ export default function PaperPage({ doc }) {
           <div className="gb-crumb">
             <a href="/">/root</a>
             <Icon name="chevron-right" size={12} />
-            <span>{label}</span>
+            <span>Paper</span>
             <Icon name="chevron-right" size={12} />
             <span>{activeChapter.title}</span>
           </div>
           <nav className="gb-links">
-            {links.map((link) => (
+            {LINKS.map((link) => (
               <a key={link.href} href={link.href}>
                 {link.label}
               </a>
@@ -155,34 +141,32 @@ export default function PaperPage({ doc }) {
 
         <article className="gb-article">
           <p className="gb-kicker">
-            {series} · {author} · {date}
+            {PAPER_SERIES} · {PAPER_AUTHOR} · {PAPER_DATE}
           </p>
-          <h1>{title}</h1>
+          <h1>{PAPER_TITLE}</h1>
           <div className="gb-tags">
-            {keywords.split("; ").map((word) => (
+            {PAPER_KEYWORDS.split("; ").map((word) => (
               <span key={word}>{word}</span>
             ))}
           </div>
 
           <Callout kind="info" title="Abstract">
-            {abstract}
+            {PAPER_ABSTRACT}
           </Callout>
 
-          {cards && (
-            <div className="gb-cards">
-              {cards.map((item) => (
-                <div key={item.title} className="gb-card">
-                  <span className="gb-ico">
-                    <Icon name={item.icon} size={16} />
-                  </span>
-                  <strong>{item.title}</strong>
-                  <p>{item.body}</p>
-                </div>
-              ))}
-            </div>
-          )}
+          <div className="gb-cards">
+            {RECORDS.map((item) => (
+              <div key={item.title} className="gb-card">
+                <span className="gb-ico">
+                  <Icon name={item.icon} size={16} />
+                </span>
+                <strong>{item.title}</strong>
+                <p>{item.body}</p>
+              </div>
+            ))}
+          </div>
 
-          {chapters.map((chapter) => (
+          {PAPER.map((chapter) => (
             <section key={chapter.id} id={chapter.id} className="gb-section">
               <h2>
                 <span className="gb-ico">
@@ -301,9 +285,9 @@ export default function PaperPage({ doc }) {
           </nav>
 
           <footer className="gb-foot">
-            Product rules as of {date}. chat.useroot.sh/{APP_VERSION}.
+            Product rules as of {PAPER_DATE}. chat.useroot.sh/{APP_VERSION}.
             <a href="/">Open the harness</a>
-            {doc ? <a href="/paper">Privacy paper</a> : <a href="/thesis">Wallet thesis</a>}
+            <a href="/thesis">Wallet thesis</a>
           </footer>
         </article>
       </div>

@@ -8,6 +8,7 @@ const root = createRoot(document.getElementById("root"));
 // /tv (or ?tv) is the 24/7 episode channel for OBS. It needs no wallet or app state.
 const isTV = /^\/tv\/?$/.test(window.location.pathname) || new URLSearchParams(window.location.search).has("tv");
 const isPaper = /^\/(paper|philosophy)\/?$/.test(window.location.pathname);
+const isThesis = /^\/thesis\/?$/.test(window.location.pathname);
 const authenticatorId = parseAuthenticatorId();
 const publicId = parsePublicId();
 
@@ -16,6 +17,16 @@ if (isTV) {
     root.render(
       <StrictMode>
         <TV />
+      </StrictMode>,
+    );
+  });
+} else if (isThesis) {
+  document.documentElement.setAttribute("data-paper", "1");
+  Promise.all([import("./thesis.js"), import("./components/PaperPage.jsx")]).then(([thesis, page]) => {
+    const PaperPage = page.default;
+    root.render(
+      <StrictMode>
+        <PaperPage doc={thesis.THESIS_DOC} />
       </StrictMode>,
     );
   });

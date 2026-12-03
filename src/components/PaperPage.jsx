@@ -32,23 +32,33 @@ const RECORDS = [
   { icon: "globe", title: "Network", body: "Address, time, browser" },
 ];
 
-export default function PaperPage() {
-  const [active, setActive] = useState(PAPER[0].id);
+export default function PaperPage({ doc }) {
+  const chapters = doc?.chapters || PAPER;
+  const series = doc?.series || PAPER_SERIES;
+  const title = doc?.title || PAPER_TITLE;
+  const author = doc?.author || PAPER_AUTHOR;
+  const date = doc?.date || PAPER_DATE;
+  const keywords = doc?.keywords || PAPER_KEYWORDS;
+  const abstract = doc?.abstract || PAPER_ABSTRACT;
+  const book = doc?.book || "Remaining private";
+  const label = doc?.label || "Paper";
+  const cards = doc?.cards || (doc ? null : RECORDS);
+  const [active, setActive] = useState(chapters[0].id);
   const [navOpen, setNavOpen] = useState(false);
-  const activeChapter = PAPER.find((chapter) => chapter.id === active) || PAPER.find((chapter) => chapter.parts?.some((part) => part.id === active)) || PAPER[0];
+  const activeChapter = chapters.find((chapter) => chapter.id === active) || chapters.find((chapter) => chapter.parts?.some((part) => part.id === active)) || chapters[0];
 
   const headings = useMemo(() => {
     const list = [];
-    PAPER.forEach((chapter) => {
+    chapters.forEach((chapter) => {
       list.push(chapter.id);
       chapter.parts?.forEach((part) => list.push(part.id));
     });
     return list;
-  }, []);
+  }, [chapters]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-paper", "1");
-    document.title = PAPER_TITLE;
+    document.title = title;
     const nodes = headings.map((id) => document.getElementById(id)).filter(Boolean);
     const io = new IntersectionObserver(
       (entries) => {
@@ -64,11 +74,16 @@ export default function PaperPage() {
       io.disconnect();
       document.documentElement.removeAttribute("data-paper");
     };
-  }, [headings]);
+  }, [headings, title]);
 
-  const chapterIndex = PAPER.findIndex((chapter) => chapter.id === activeChapter.id);
-  const prev = chapterIndex > 0 ? PAPER[chapterIndex - 1] : null;
-  const next = chapterIndex < PAPER.length - 1 ? PAPER[chapterIndex + 1] : null;
+  const chapterIndex = chapters.findIndex((chapter) => chapter.id === activeChapter.id);
+  const prev = chapterIndex > 0 ? chapters[chapterIndex - 1] : null;
+  const next = chapterIndex < chapters.length - 1 ? chapters[chapterIndex + 1] : null;
+  const links = [
+    ...LINKS.slice(0, 1),
+    doc ? { href: "/paper", label: "paper" } : { href: "/thesis", label: "thesis" },
+    ...LINKS.slice(1),
+  ];
   const philosophy = PAPER.find((chapter) => chapter.id === "linkability");
 
   return (
@@ -79,15 +94,15 @@ export default function PaperPage() {
           <img src="/palm.png" alt="" />
           <span>
             <strong>/root</strong>
-            <small>Paper</small>
+            <small>{label}</small>
           </span>
         </a>
         <div className="gb-book">
           <Icon name="book" size={14} />
-          Remaining private
+          {book}
         </div>
         <nav className="gb-nav" aria-label="Contents">
-          {PAPER.map((chapter) => (
+          {chapters.map((chapter) => (
             <div key={chapter.id} className="gb-nav-group">
               <a
                 href={`#${chapter.id}`}
@@ -110,7 +125,7 @@ export default function PaperPage() {
           ))}
         </nav>
         <div className="gb-side-foot">
-          {PAPER_SERIES} · {APP_VERSION}
+          {series} · {APP_VERSION}
         </div>
       </aside>
 
@@ -122,12 +137,12 @@ export default function PaperPage() {
           <div className="gb-crumb">
             <a href="/">/root</a>
             <Icon name="chevron-right" size={12} />
-            <span>Paper</span>
+            <span>{label}</span>
             <Icon name="chevron-right" size={12} />
             <span>{activeChapter.title}</span>
           </div>
           <nav className="gb-links">
-            {LINKS.map((link) => (
+            {links.map((link) => (
               <a key={link.href} href={link.href}>
                 {link.label}
               </a>
@@ -140,32 +155,34 @@ export default function PaperPage() {
 
         <article className="gb-article">
           <p className="gb-kicker">
-            {PAPER_SERIES} · {PAPER_AUTHOR} · {PAPER_DATE}
+            {series} · {author} · {date}
           </p>
-          <h1>{PAPER_TITLE}</h1>
+          <h1>{title}</h1>
           <div className="gb-tags">
-            {PAPER_KEYWORDS.split("; ").map((word) => (
+            {keywords.split("; ").map((word) => (
               <span key={word}>{word}</span>
             ))}
           </div>
 
           <Callout kind="info" title="Abstract">
-            {PAPER_ABSTRACT}
+            {abstract}
           </Callout>
 
-          <div className="gb-cards">
-            {RECORDS.map((item) => (
-              <div key={item.title} className="gb-card">
-                <span className="gb-ico">
-                  <Icon name={item.icon} size={16} />
-                </span>
-                <strong>{item.title}</strong>
-                <p>{item.body}</p>
-              </div>
-            ))}
-          </div>
+          {cards && (
+            <div className="gb-cards">
+              {cards.map((item) => (
+                <div key={item.title} className="gb-card">
+                  <span className="gb-ico">
+                    <Icon name={item.icon} size={16} />
+                  </span>
+                  <strong>{item.title}</strong>
+                  <p>{item.body}</p>
+                </div>
+              ))}
+            </div>
+          )}
 
-          {PAPER.map((chapter) => (
+          {chapters.map((chapter) => (
             <section key={chapter.id} id={chapter.id} className="gb-section">
               <h2>
                 <span className="gb-ico">
@@ -284,8 +301,9 @@ export default function PaperPage() {
           </nav>
 
           <footer className="gb-foot">
-            Product rules as of {PAPER_DATE}. chat.useroot.sh/{APP_VERSION}.
+            Product rules as of {date}. chat.useroot.sh/{APP_VERSION}.
             <a href="/">Open the harness</a>
+            {doc ? <a href="/paper">Privacy paper</a> : <a href="/thesis">Wallet thesis</a>}
           </footer>
         </article>
       </div>

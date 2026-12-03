@@ -97,9 +97,14 @@ export default function HelpView({ onOpen, onTour, onEpisode, onShip }) {
             </div>
           )}
           {page.id === "paper" && (
-            <a href="/paper" className="mt-5 inline-flex h-11 items-center rounded-lg bg-[var(--accent)] px-5 text-[13px] text-[var(--bg)]">
-              Open /paper
-            </a>
+            <div className="mt-5 flex flex-wrap gap-3">
+              <a href="/paper" className="inline-flex h-11 items-center rounded-lg bg-[var(--accent)] px-5 text-[13px] text-[var(--bg)]">
+                Open /paper
+              </a>
+              <a href="/thesis" className="inline-flex h-11 items-center rounded-lg border border-[var(--line)] px-5 text-[13px] text-[var(--text)]">
+                Open /thesis
+              </a>
+            </div>
           )}
           {page.id === "keyboard" && (
             <p className="mt-5 text-[13px] text-[var(--muted)]">Press Ctrl+/ (⌘/) anytime for the live hotkey sheet.</p>

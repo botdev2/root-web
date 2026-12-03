@@ -149,7 +149,7 @@ export const HELP = [
       "Sidebar: New Agent, Markets, Achievements, Reasoning, Ops, Marketplace",
       "Composer: Agent / Ask / Plan, Auto-Prompt, model, Attach, Files, send",
       "Projects live on Ops Hub for this wallet. No GitHub username.",
-      "The paper is at chat.useroot.sh/paper. Points only.",
+      "The paper is at chat.useroot.sh/paper. The wallet thesis is at /thesis.",
     ],
   },
   {
@@ -159,7 +159,7 @@ export const HELP = [
     summary: "Remaining private with /root and Ops.",
     body: "A working paper on linkability: wallet identity, local inference, PALM metering, Hub without a username, and Ops as domain registrant. The web path is hosted. The local path is not.",
     bullets: [
-      "Open /paper or /philosophy.",
+      "Open /paper or /philosophy. The wallet thesis is at /thesis.",
       "Wallet is the account. Hub is git. Ops hosts. Hamrin is metered in PALM credits.",
       "The web harness is not local inference.",
     ],

@@ -82,6 +82,24 @@ textarea {
   display: none;
 }
 
+/* Snow sits on the wallpaper and under the app, so it never crosses text in a panel. */
+.snow-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* With no wallpaper the shell is opaque, so the snow layer carries the backdrop instead. */
+[data-wallpaper="off"] .snow-layer {
+  background: var(--shell);
+}
+
+[data-wallpaper="off"] .snow-layer + .shell {
+  background: transparent;
+}
+
 .shell {
   background: color-mix(in srgb, var(--bg) 18%, transparent);
 }

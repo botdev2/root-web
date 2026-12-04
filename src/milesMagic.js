@@ -5,7 +5,7 @@
 
 const THEMES = [
   ["nvidia", /\bnvidia\b/i],
-  ["christmas", /\b(?:christmas|xmas)\b/i],
+  ["christmas", /\b(?:christmas|xmas|winter)\b/i],
   ["palm-market", /\b(?:palm\s*)?market(?:\s*mode)?\b/i],
   ["default", /\bdefault\b/i],
   ["serenity", /\bserenity\b/i],

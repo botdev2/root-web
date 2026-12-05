@@ -34,7 +34,7 @@ export const GUIDE_VIEWS = new Set([
   "quests",
   "reasoning",
   "ops",
-  "marketplace",
+  "workspace",
   "billing",
   "notes",
   "settings",

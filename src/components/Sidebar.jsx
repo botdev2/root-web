@@ -9,7 +9,7 @@ const NAV = [
   { id: "markets", label: "Markets", icon: "chart" },
   { id: "quests", label: "Achievements", icon: "trophy" },
   { id: "ops", label: "Ops", icon: "server" },
-  { id: "marketplace", label: "Marketplace", icon: "store" },
+  { id: "workspace", label: "Workspace", icon: "user" },
 ];
 
 function shortWhen(value) {
@@ -277,19 +277,24 @@ export default function Sidebar({
                   className="flex h-10 min-w-0 flex-1 items-center rounded-[10px] px-2 text-left hover:bg-[var(--hover)]"
                 >
                   <Icon name="folder" size={15} className="text-[var(--muted)]" />
-                  <span className="title-fade ml-2 min-w-0 flex-1 truncate text-[12.5px]">{project.label}</span>
+                  <span className="title-fade ml-2 min-w-0 flex-1 truncate text-[12.5px]">
+                    {project.label}
+                    {project.shared ? <span className="ml-1.5 text-[10px] text-[var(--faint)]">shared</span> : null}
+                  </span>
                   {pending && <LiveDot />}
                   <span className="ml-2 text-[11px] text-[var(--faint)]">{count}</span>
                 </button>
-                <button
-                  type="button"
-                  aria-label={`Delete ${project.label}`}
-                  title="Delete project"
-                  onClick={() => onDeleteProject?.(project)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--faint)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
-                >
-                  <Icon name="x" size={12} />
-                </button>
+                {!project.shared && (
+                  <button
+                    type="button"
+                    aria-label={`Delete ${project.label}`}
+                    title="Delete project"
+                    onClick={() => onDeleteProject?.(project)}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--faint)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"
+                  >
+                    <Icon name="x" size={12} />
+                  </button>
+                )}
                 {project.href && (
                   <a
                     href={project.href}

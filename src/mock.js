@@ -146,7 +146,7 @@ export const HELP = [
     summary: "Agentic coding in the browser — chat, tools, git, notes, achievements, and ship.",
     body: "/root is an agentic coding workspace. Chat, tools, git, notes, automations, and ship from the same chrome. A Root Account on useroot.sh unlocks the session.",
     bullets: [
-      "Sidebar: New Agent, Markets, Achievements, Reasoning, Ops, Marketplace",
+      "Sidebar: New Agent, Markets, Achievements, Ops, Workspace",
       "Composer: Agent / Ask / Plan, Auto-Prompt, model, Attach, Files, send",
       "Projects live on Ops Hub for this wallet. No GitHub username.",
       "The paper is at chat.useroot.sh/paper. The wallet thesis is at /thesis.",
@@ -267,12 +267,12 @@ export const HELP = [
     ],
   },
   {
-    id: "marketplace",
+    id: "workspace",
     section: "Ship",
-    title: "Marketplace",
-    summary: "$PALM P2P escrow supervised by the PALM DAO. 1% fee splits 30% supervisors / 70% revshare.",
-    body: "Marketplace is a $PALM utility. Sellers list in $PALM. Buyers fund platform escrow (price plus 1%). The PALM DAO supervises locks and disputes. When a deal releases, the fee splits: 30% to DAO supervisors, 70% to $PALM holder revshare. Mock desk for now; nothing spends on-chain yet.",
-    bullets: ["Price and settle only in $PALM", "Platform holds escrow · DAO supervises", "Disputes escalate to DAO supervisors", "1% fee → 30% supervisors · 70% revshare"],
+    title: "Workspace",
+    summary: "Invite other wallets onto the repositories you own.",
+    body: "A workspace is your wallet's organization on Ops Hub. You invite an address and tick the repositories it may open. An invited wallet can read, edit, and run those repositories. It cannot delete them. The owner is still the address on the repository.",
+    bullets: ["Invite by Ethereum address", "Access is per repository", "Members can edit and run", "Only the owner can delete a repository"],
   },
   {
     id: "imagegen",

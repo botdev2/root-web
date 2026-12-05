@@ -11,7 +11,7 @@ const VIEW_LABELS = {
   automations: "Automations",
   reasoning: "Reasoning",
   ops: "PALM Ops",
-  marketplace: "Marketplace",
+  workspace: "Workspace",
   markets: "Markets",
   trades: "Trades",
   notes: "Notes",

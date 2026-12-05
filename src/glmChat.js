@@ -201,6 +201,10 @@ export function claimQuest(address, kind, id) {
   return call("/v1/quests/claim", { address, method: "POST", body: { kind, id } });
 }
 
+export function claimGift(address, kind = "christmas-2026") {
+  return call("/v1/credits/gift", { address, method: "POST", body: { kind } });
+}
+
 const reported = new Set();
 
 /** Tell the Quests service about something done on this page. Quiet if signed out, once per day per event. */

@@ -3,7 +3,7 @@ import { useAccount } from "wagmi";
 import { formatCredits, PALM_PER_CREDIT } from "../../glmChat.js";
 import { opsFetch } from "../../opsApi.js";
 import { readCache, sameData, writeCache } from "../../opsCache.js";
-import { Card, Ghost, Page, Row, Section, Skeleton } from "../ui.jsx";
+import { Card, Ghost, Page, Primary, Row, Section, Skeleton } from "../ui.jsx";
 
 function parts(ms) {
   const total = Math.max(0, Math.floor(ms / 1000));
@@ -37,7 +37,7 @@ function planLine(plan) {
   return "No plan";
 }
 
-export default function BillingView({ credit, token = "", onRefresh }) {
+export default function BillingView({ credit, token = "", onRefresh, onClaimGift, claimingGift = false }) {
   const { address, isConnected } = useAccount();
   const [now, setNow] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
@@ -177,6 +177,18 @@ export default function BillingView({ credit, token = "", onRefresh }) {
               value={`${formatCredits(welcome.credits)} issued to every new wallet, once. They do not reset, and they are spent after your window credits.`}
             >
               <span className="tabular-nums text-[13px]">{formatCredits(welcome.remaining)} left</span>
+            </Row>
+          )}
+          {credit?.gift && (
+            <Row
+              label="Christmas gift"
+              value={credit.gift.claimed ? "Claimed once for this wallet. It does not reset, and it is spent with achievement credits." : "1 credit for every wallet. Claim it once. It does not reset."}
+            >
+              {credit.gift.claimed ? (
+                <span className="tabular-nums text-[13px]">Claimed</span>
+              ) : (
+                <Primary onClick={onClaimGift}>{claimingGift ? "Claiming…" : "Claim"}</Primary>
+              )}
             </Row>
           )}
           {credit?.bonus && credit.bonus.credits > 0 && (

@@ -202,6 +202,18 @@ export async function publishHubSite({ token, name, owner, repo, branch, buildPa
   });
 }
 
+export function readWorkspace(token) {
+  return opsFetch("/api/workspace", { token });
+}
+
+export function saveWorkspaceMember(token, address, repos) {
+  return opsFetch("/api/workspace/members", { method: "POST", token, body: { address, repos } });
+}
+
+export function removeWorkspaceMember(token, address) {
+  return opsFetch(`/api/workspace/members/${encodeURIComponent(address)}`, { method: "DELETE", token });
+}
+
 export async function readHubApps(token) {
   const data = await opsFetch("/api/apps", { token });
   return Array.isArray(data?.apps) ? data.apps : [];

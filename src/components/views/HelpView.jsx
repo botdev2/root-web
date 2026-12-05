@@ -124,9 +124,9 @@ export default function HelpView({ onOpen, onTour, onEpisode, onShip }) {
               Open Automations →
             </button>
           )}
-          {page.id === "marketplace" && (
-            <button type="button" onClick={() => onOpen?.("marketplace")} className="mt-5 text-[13px] text-[var(--accent)]">
-              Open Marketplace →
+          {page.id === "workspace" && (
+            <button type="button" onClick={() => onOpen?.("workspace")} className="mt-5 text-[13px] text-[var(--accent)]">
+              Open Workspace →
             </button>
           )}
           {page.id === "trades" && (

@@ -12,7 +12,7 @@ const HEADERS = {
   automations: { title: "Automations", subtitle: "Scheduled helpers for this project" },
   reasoning: { title: "Reasoning", subtitle: "Intake to Output — click a node" },
   ops: { title: "PALM Ops", subtitle: "Hosting, domains, and Ops Hub" },
-  marketplace: { title: "Marketplace", subtitle: "$PALM escrow · DAO supervised · 1% fee" },
+  workspace: { title: "Workspace", subtitle: "Invite wallets to your repositories" },
   markets: { title: "Markets", subtitle: "PALM vs majors" },
   trades: { title: "Trades", subtitle: "Hamrin on the tape · local PALM/ETH limits" },
   notes: { title: "Notes", subtitle: "Daily goals and markdown" },
@@ -42,6 +42,8 @@ export default function HeaderBar({
   project: liveProject,
   credit = null,
   onBilling,
+  onClaimGift,
+  claimingGift = false,
   address = "",
   marketOn = false,
   onMarket,
@@ -78,6 +80,26 @@ export default function HeaderBar({
                   <span className="ml-1 text-[11px] text-[var(--faint)]">credits</span>
                 </div>
                 <div className="text-[10px] text-[var(--faint)]">{rate.toLocaleString()} $PALM = 1 credit</div>
+              </button>
+            ),
+          },
+        ]
+      : []),
+    ...(credit?.gift && !credit.gift.claimed
+      ? [
+          {
+            id: "gift",
+            label: "Christmas gift",
+            home: "header",
+            className: "shrink-0",
+            node: (
+              <button
+                type="button"
+                onClick={onClaimGift}
+                disabled={claimingGift}
+                className="h-9 rounded-lg bg-[var(--accent)] px-3 text-[12.5px] text-[var(--bg)] disabled:opacity-60"
+              >
+                {claimingGift ? "Claiming…" : "Claim 1 credit"}
               </button>
             ),
           },

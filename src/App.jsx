@@ -13,6 +13,7 @@ import {
   saveWorkerRecord,
   loadConversation,
   pingPresence,
+  claimGift,
   readCredits,
   readUserStats,
   removeConversation,
@@ -111,7 +112,7 @@ import TemplatesView from "./components/views/TemplatesView.jsx";
 import BillingView from "./components/views/BillingView.jsx";
 import QuestsView from "./components/views/QuestsView.jsx";
 import EditorView from "./components/views/EditorView.jsx";
-import MarketplaceView from "./components/views/MarketplaceView.jsx";
+import WorkspaceView from "./components/views/WorkspaceView.jsx";
 import MarketsView from "./components/views/MarketsView.jsx";
 import TradesView, { TradesIntro } from "./components/views/TradesView.jsx";
 import MarketTape from "./components/MarketTape.jsx";
@@ -164,7 +165,7 @@ export default function App() {
     try {
       const id = new URLSearchParams(window.location.search).get("view") || "home";
       if (id === "crawler") return "home";
-      if (id === "plugins") return "marketplace";
+      if (id === "plugins" || id === "marketplace") return "workspace";
       return id;
     } catch {
       return "home";
@@ -424,7 +425,7 @@ export default function App() {
   milesTasksRef.current = milesTasksOn;
 
   const openView = (id) => {
-    const next = id === "plugins" ? "marketplace" : id;
+    const next = id === "plugins" || id === "marketplace" ? "workspace" : id;
     setView(next);
     setNavOpen(false);
     if (next === "settings") setSettingsTab("appearance");
@@ -656,6 +657,21 @@ export default function App() {
     trackActivity(address, { type: "view", label: "Opened " + viewLabel(view) });
   }, [view, opsToken, address]);
 
+  const [claimingGift, setClaimingGift] = useState(false);
+  const claimChristmas = async () => {
+    if (!address || claimingGift || credit?.gift?.claimed) return;
+    setClaimingGift(true);
+    try {
+      const result = await claimGift(address);
+      if (result.credit) setCredit(result.credit);
+      notice?.(result.granted ? "1 Christmas credit added to this wallet." : "This wallet already claimed the Christmas credit.");
+    } catch (error) {
+      notice?.(error.message || "That gift could not be claimed.");
+    } finally {
+      setClaimingGift(false);
+    }
+  };
+
   const refreshCredits = async () => {
     if (!opsToken || !address) return;
     try {
@@ -753,7 +769,7 @@ export default function App() {
     opsFetch("/api/hub/repos", { token: opsToken })
       .then((data) => {
         if (cancelled) return;
-        const yours = reposForWallet(data.repos, address).filter((item) => item.space === "yours");
+        const yours = reposForWallet(data.repos, address).filter((item) => item.space === "yours" || item.space === "workspace");
         setOpsProjects((prev) => {
           const held = new Map((prev || []).map((item) => [item.id, item.activityAt || ""]));
           const next = yours.map((repo) => {
@@ -769,6 +785,7 @@ export default function App() {
               href: hubRepoUrl(repo.owner, repo.name),
               owner: repo.owner,
               branch: repo.branch || "main",
+              shared: repo.space === "workspace",
               activityAt: (previousTime || 0) > (incomingTime || 0) ? previous : incoming,
               sessions: [],
             };
@@ -1850,6 +1867,8 @@ export default function App() {
               marketOn={marketOn}
               onMarket={() => enableMarket(!marketOn)}
               onBilling={() => openView("billing")}
+              onClaimGift={claimChristmas}
+              claimingGift={claimingGift}
               onMenu={() => {
                 setFilesOpen(false);
                 setNavOpen((open) => !open);
@@ -2021,9 +2040,24 @@ export default function App() {
                     }}
                   />
                 )}
-                {view === "billing" && <BillingView credit={credit} token={opsToken} onRefresh={refreshCredits} />}
+                {view === "billing" && (
+                  <BillingView credit={credit} token={opsToken} onRefresh={refreshCredits} onClaimGift={claimChristmas} claimingGift={claimingGift} />
+                )}
                 {view === "quests" && <QuestsView token={opsToken} onRefresh={refreshCredits} />}
-                {view === "marketplace" && <MarketplaceView credit={credit} />}
+                {view === "workspace" && (
+                  <WorkspaceView
+                    token={opsToken}
+                    repos={listedProjects}
+                    onSignIn={() => {
+                      if (!isConnected || !address) return;
+                      signOpsSession(address, (args) => signOpsRef.current(args))
+                        .then((session) => {
+                          if (session?.token) setOpsToken(session.token);
+                        })
+                        .catch((error) => notice?.(error.message || "Wallet sign-in was declined."));
+                    }}
+                  />
+                )}
                 {view === "markets" && (
                   <MarketsView
                     quotes={board.quotes}
@@ -2043,7 +2077,9 @@ export default function App() {
                   />
                 )}
                 {view === "account" && <AccountView />}
-                {view === "updates" && <BillingView credit={credit} token={opsToken} onRefresh={refreshCredits} />}
+                {view === "updates" && (
+                  <BillingView credit={credit} token={opsToken} onRefresh={refreshCredits} onClaimGift={claimChristmas} claimingGift={claimingGift} />
+                )}
                 {view === "telemetry" && <TelemetryView />}
                 {view === "help" && (
                   <HelpView

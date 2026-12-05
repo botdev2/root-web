@@ -206,8 +206,8 @@ export function readWorkspace(token) {
   return opsFetch("/api/workspace", { token });
 }
 
-export function saveWorkspaceMember(token, address, repos) {
-  return opsFetch("/api/workspace/members", { method: "POST", token, body: { address, repos } });
+export function saveWorkspaceMember(token, address, repos, role) {
+  return opsFetch("/api/workspace/members", { method: "POST", token, body: { address, repos, role } });
 }
 
 export function removeWorkspaceMember(token, address) {

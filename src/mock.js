@@ -271,8 +271,8 @@ export const HELP = [
     section: "Ship",
     title: "Workspace",
     summary: "Invite other wallets onto the repositories you own.",
-    body: "A workspace is your wallet's organization on Ops Hub. You invite an address and tick the repositories it may open. An invited wallet can read, edit, and run those repositories. It cannot delete them. The owner is still the address on the repository.",
-    bullets: ["Invite by Ethereum address", "Access is per repository", "Members can edit and run", "Only the owner can delete a repository"],
+    body: "A workspace is your wallet's organization on Ops Hub. Members have a role. Super Administrator owns the repositories. Administrator can open every repository and invite. Developer can edit and run the repositories you select. Read only can view them. Only the Super Administrator can delete a repository.",
+    bullets: ["Members, roles, and a permission grid", "Invite by Ethereum address", "Read only cannot edit or run", "Deleting a repository stays with the owner"],
   },
   {
     id: "imagegen",

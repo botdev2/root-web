@@ -150,7 +150,7 @@
 .org-row,
 .org-th {
   display: grid;
-  grid-template-columns: minmax(180px, 1.4fr) 150px minmax(140px, 1fr) 88px;
+  grid-template-columns: minmax(180px, 1.4fr) 150px minmax(140px, 1fr) 108px;
   gap: 10px;
   align-items: center;
   padding: 11px 14px;
@@ -225,6 +225,25 @@
   height: 7px;
   border-radius: 50%;
   background: var(--green, #3dae7a);
+}
+
+.org-status.is-online i {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--green, #3dae7a) 28%, transparent);
+}
+
+.org-status.is-away i {
+  background: var(--amber);
+}
+
+.org-status.is-offline i {
+  background: var(--faint);
+}
+
+.org-statuscell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
 }
 
 .org-pill {
@@ -516,10 +535,209 @@
   gap: 6px;
 }
 
+.org-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.org-panel {
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--panel);
+  padding: 14px 16px 6px;
+}
+
+.org-log {
+  margin-top: 14px;
+  padding-bottom: 8px;
+}
+
+.org-panelhead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.org-panelhead h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 560;
+}
+
+.org-panelhead span {
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.org-feed,
+.org-commits,
+.org-people {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.org-event {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--stroke-soft);
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.org-eventbody {
+  min-width: 0;
+}
+
+.org-eventbody p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.org-eventbody p strong {
+  font-weight: 600;
+}
+
+.org-msg {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.org-eventbody small,
+.org-commit small {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.org-eventbody code,
+.org-commit code {
+  font-family: ui-monospace, Consolas, monospace;
+  color: var(--accent);
+}
+
+.org-people li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid var(--stroke-soft);
+}
+
+.org-people .org-avatar {
+  grid-row: span 2;
+}
+
+.org-people strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.org-people small,
+.org-people em {
+  display: block;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.org-people em {
+  grid-column: 2 / -1;
+}
+
+.org-live {
+  margin: 4px 0 10px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.org-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+
+.org-chips button {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 99px;
+  border: 1px solid var(--stroke);
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.org-chips button.is-on {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.org-commit {
+  display: flex;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--stroke-soft);
+}
+
+.org-commit strong {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 550;
+}
+
+.org-files {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--stroke-soft);
+}
+
+.org-files li {
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.org-files li::before {
+  content: "+ ";
+  color: var(--green, #3dae7a);
+}
+
+.org-files li.more {
+  color: var(--faint);
+}
+
+.org-files li.more::before {
+  content: "";
+}
+
 @media (max-width: 980px) {
   .org-head,
   .org-layout,
-  .org-grid {
+  .org-grid,
+  .org-board {
     grid-template-columns: 1fr;
   }
 

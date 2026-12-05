@@ -531,6 +531,97 @@ function PlanControls({ s, set, award, done, finish }) {
     </div>
   );
 }
+/* --------------------------------------------------------------- roles */
+
+const ROLE_CARDS = [
+  { id: "administrator", label: "Administrator", color: "green" },
+  { id: "developer", label: "Developer", color: "blue" },
+  { id: "reader", label: "Read only", color: "orange" },
+];
+
+const ROLE_ROUNDS = [
+  { job: "sees every repository and can invite people", answer: "administrator" },
+  { job: "edits one repository and cannot invite anyone", answer: "developer" },
+  { job: "can open the code and must not change a file", answer: "reader" },
+];
+
+function RoleBoard({ s }) {
+  const round = Math.min(s.round || 0, ROLE_ROUNDS.length - 1);
+  const job = ROLE_ROUNDS[round];
+  const finished = (s.round || 0) >= ROLE_ROUNDS.length;
+  return (
+    <g className="bw-live">
+      {ROLE_CARDS.map((role, i) => {
+        const x = 40 + i * 315;
+        const wrong = s.wrong === role.id;
+        const good = s.picked === role.id && !wrong;
+        const stroke = wrong ? COLORS.red : good ? COLORS.green : COLORS[role.color];
+        return (
+          <g key={role.id}>
+            <rect x={x} y="150" width="290" height="120" rx="12" fill="none" stroke={stroke} strokeWidth={wrong || good ? 5 : 3.4} />
+            <text x={x + 145} y="222" fontSize="36" textAnchor="middle" fill={COLORS[role.color]} className="bw-text">
+              {role.label}
+            </text>
+          </g>
+        );
+      })}
+      <text x="500" y="360" fontSize="34" textAnchor="middle" fill={COLORS.ink} className="bw-text">
+        {finished ? "the role decides the doors" : job.job}
+      </text>
+      {!finished && s.picked === job.answer && (
+        <text x="500" y="430" fontSize="32" textAnchor="middle" fill={COLORS.green} className="bw-text">
+          that seat matches the job
+        </text>
+      )}
+    </g>
+  );
+}
+
+function RoleControls({ s, set, award, done, finish }) {
+  const round = s.round || 0;
+  const finished = round >= ROLE_ROUNDS.length;
+  const job = ROLE_ROUNDS[Math.min(round, ROLE_ROUNDS.length - 1)];
+  const answer = (id) => {
+    if (finished) return;
+    if (id !== job.answer) {
+      set({ ...s, wrong: id, miss: true });
+      return;
+    }
+    const first = s.miss ? s.first || 0 : (s.first || 0) + 1;
+    const next = { ...s, round: round + 1, wrong: "", picked: "", miss: false, first };
+    set(next);
+    if (next.round >= ROLE_ROUNDS.length && first >= 2) award("roles");
+  };
+  return (
+    <div>
+      {!finished && (
+        <>
+          <div className="mb-2 text-[13px]">
+            Someone <span className="cr-hand text-[19px]">{job.job}</span>. Which role?
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {ROLE_CARDS.map((role) => (
+              <button key={role.id} type="button" onClick={() => answer(role.id)} className={`${chip} ${s.wrong === role.id ? "cr-shake cr-btn--bad" : ""}`}>
+                {role.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="mt-2 flex items-center gap-3">
+        <p className="text-[12.5px] text-[var(--cr-muted)]">
+          {s.wrong && !finished
+            ? "That seat can do more, or less, than the job needs."
+            : finished
+              ? `${s.first || 0} of ${ROLE_ROUNDS.length} on the first try. ${done ? "You can staff a workspace." : "Read the role before you send the invite."}`
+              : `Round ${round + 1} of ${ROLE_ROUNDS.length}.`}
+        </p>
+        <Continue onClick={finish} label={finished ? "Continue" : "Skip"} />
+      </div>
+    </div>
+  );
+}
+
 export const WIDGETS = {
   packs: { label: "Matched the build packs", initial: { placed: [], first: 0 }, Board: PackBoard, Controls: PackControls },
   plans: { label: "Sized a plan", initial: { round: 0, first: 0 }, Board: PlanBoard, Controls: PlanControls },
@@ -538,6 +629,7 @@ export const WIDGETS = {
   cadence: { label: "Chose a cadence", initial: { mode: "Manual" }, Board: CadenceBoard, Controls: CadenceControls },
   leak: { label: "Sorted the leaks", initial: { placed: [], first: 0 }, Board: LeakBoard, Controls: LeakControls },
   revenue: { label: "Cleared $200 a month", initial: { subs: 20, price: 15, sales: 10, sites: 3 }, Board: RevenueBoard, Controls: RevenueControls },
+  roles: { label: "Staffed the workspace", initial: { round: 0, first: 0 }, Board: RoleBoard, Controls: RoleControls },
 };
 
 /**
@@ -569,4 +661,5 @@ export const WIDGET_DEMOS = {
       ms: i ? 1500 : 900,
     })),
   plans: () => [1, 2, 3].map((round, i) => ({ s: { round, first: round }, ms: i ? 1900 : 1200 })),
+  roles: () => [1, 2, 3].map((round, i) => ({ s: { round, first: round }, ms: i ? 1600 : 1000 })),
 };

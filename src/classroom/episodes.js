@@ -893,8 +893,153 @@ const ep1 = {
   ],
 };
 
-export const CLASSROOMS = { [ep1.id]: ep1, [ep2.id]: ep2, [ep3.id]: ep3, [ep4.id]: ep4, [ep5.id]: ep5 };
-export const CLASS_ORDER = [ep1.id, ep2.id, ep3.id, ep4.id, ep5.id];
+/* ================================================================= 6 */
+
+const ep6 = {
+  id: "workspace-6",
+  number: 6,
+  title: "Introduction to Workspaces",
+  label: "Episode 6 - Introduction to Workspaces",
+  minutes: 5,
+  blurb: "An organization, four roles, and who can touch which repository.",
+  homework: {
+    text: "Homework: open Workspace, look at who is online, and invite a wallet with the smallest role that fits.",
+    cta: "Open Workspace",
+    view: "workspace",
+  },
+  scenes: [
+    {
+      title: "A shared desk",
+      steps: [
+        {
+          say: "Welcome back. This lesson is the Workspace: the organization that sits on top of your repositories. It is how other wallets join the work without you handing over your keys.",
+          draw: [
+            I("wallet", 160, 230, 84, { color: "green" }),
+            A(220, 230, 360, 230, { color: "green" }),
+            B(370, 140, 260, 180, "Workspace", { color: "blue", size: 40 }),
+          ],
+        },
+        {
+          say: "You stay the Super Administrator. Everyone else is a member you invite by Ethereum address. They sign in with their own wallet. They never need yours.",
+          draw: [
+            I("person", 160, 450, 64, { color: "green" }),
+            T(160, 530, "you", { ...mid, size: 28, color: "green" }),
+            I("person", 300, 450, 64, { color: "blue" }),
+            I("person", 400, 450, 64, { color: "orange" }),
+            T(350, 530, "members", { ...mid, size: 28 }),
+          ],
+        },
+        {
+          ask: {
+            id: "keys",
+            label: "How a member joins",
+            q: "How does someone else join your workspace?",
+            options: ["You send them your private key", "You invite their Ethereum address", "They guess the repository name"],
+            answer: 1,
+            say: "Hands up. How does someone else join your workspace?",
+            explain: "You invite their address. Their wallet is the login. Your key stays yours.",
+            hint: "The board never hands a key across.",
+          },
+        },
+      ],
+    },
+    {
+      title: "Four roles",
+      steps: [
+        {
+          say: "A role is a seat, and the seat decides the doors. There are four. Super Administrator is the owner: every repository, and the only person who can delete one.",
+          draw: [B(70, 150, 400, 90, "Super Administrator", { color: "purple", size: 32 }), T(270, 290, "owner. can delete a repository", { ...mid, size: 28, color: "purple" })],
+        },
+        {
+          say: "Administrator sees every repository and can invite developers and readers. They cannot grant another administrator, and they cannot delete a repository.",
+          draw: [B(530, 150, 400, 90, "Administrator", { color: "green", size: 32 }), T(730, 290, "all repos. can invite", { ...mid, size: 28, color: "green" })],
+        },
+        {
+          say: "Developer edits the repositories you pick: files, runs, deletes a file. Reader can open those same repositories and must not change them.",
+          draw: [
+            B(70, 360, 400, 90, "Developer", { color: "blue", size: 32 }),
+            B(530, 360, 400, 90, "Read only", { color: "orange", size: 32 }),
+            T(270, 500, "edit the repos you pick", { ...mid, size: 26, color: "blue" }),
+            T(730, 500, "look, don't touch", { ...mid, size: 26, color: "orange" }),
+          ],
+        },
+      ],
+    },
+    {
+      title: "Pick the seat",
+      steps: [
+        {
+          widget: "roles",
+          say: "Your turn. I'll describe a job, and you pick the smallest role that can do it. Bigger seats are not a compliment. They are more doors left open.",
+        },
+      ],
+    },
+    {
+      title: "What they can touch",
+      steps: [
+        {
+          say: "An invite is an address, a role, and a list of repositories. Administrator skips the list: they receive every repository in the organization.",
+          draw: [
+            I("wallet", 140, 220, 72, { color: "green" }),
+            A(190, 220, 300, 220),
+            B(310, 170, 200, 100, "role", { color: "blue", size: 36 }),
+            A(520, 220, 630, 220, { color: "blue" }),
+            I("repo", 720, 215, 76),
+            T(720, 300, "repositories", { ...mid, size: 26 }),
+          ],
+        },
+        {
+          say: "Developer and Read only stop at the repositories you tick. If you leave the list empty, there is nothing to share, so the invite does not go out.",
+          draw: [N(560, 360, 380, 110, ["no repos ticked,", "no invite."], { color: "red" })],
+        },
+        {
+          ask: {
+            id: "delete",
+            label: "Who can delete a repository",
+            q: "Who can delete a repository?",
+            options: ["Anyone with the link", "An administrator", "Only the Super Administrator"],
+            answer: 2,
+            say: "Hands up. Who can delete a repository?",
+            explain: "Only the Super Administrator. Administrators can invite. They cannot erase the repository.",
+            hint: "Look at the purple seat. That line is only on the owner.",
+          },
+        },
+      ],
+    },
+    {
+      title: "The desk",
+      steps: [
+        {
+          say: "The Workspace page is the desk. Overview shows what was committed, who is online, and the invite. Members, Roles, and Permissions are the same facts drawn three ways.",
+          draw: [
+            T(140, 200, "Overview", { ...mid, size: 32, color: "blue" }),
+            T(360, 200, "Members", { ...mid, size: 32 }),
+            T(580, 200, "Roles", { ...mid, size: 32 }),
+            T(820, 200, "Permissions", { ...mid, size: 32 }),
+            U(80, 214, 130, { color: "blue" }),
+          ],
+        },
+        {
+          say: "Online is this page, not a promise about the chain. You are online because you are looking. The others show when they were last seen. A green dot is a person, not a profile picture.",
+          draw: [
+            K(180, 360, { size: 36 }),
+            T(280, 372, "online", { size: 32, color: "green" }),
+            T(500, 372, "away", { size: 32, color: "orange" }),
+            X(700, 350, { size: 36 }),
+            T(780, 372, "offline", { size: 32, color: "red" }),
+          ],
+        },
+        {
+          say: "That's a workspace: your repositories, other wallets, and a role on each seat. Class dismissed.",
+          draw: [T(500, 520, "class dismissed", { ...mid, size: 56, color: "red" }), U(300, 540, 400, { color: "red" })],
+        },
+      ],
+    },
+  ],
+};
+
+export const CLASSROOMS = { [ep1.id]: ep1, [ep2.id]: ep2, [ep3.id]: ep3, [ep4.id]: ep4, [ep5.id]: ep5, [ep6.id]: ep6 };
+export const CLASS_ORDER = [ep1.id, ep2.id, ep3.id, ep4.id, ep5.id, ep6.id];
 
 export function findClassroom(id) {
   return CLASSROOMS[id] || null;

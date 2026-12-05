@@ -537,9 +537,17 @@
 
 .org-board {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
+  grid-template-columns: minmax(0, 1.4fr) minmax(280px, 0.72fr);
   gap: 14px;
   align-items: start;
+}
+
+.org-main,
+.org-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
 }
 
 .org-panel {
@@ -550,7 +558,6 @@
 }
 
 .org-log {
-  margin-top: 14px;
   padding-bottom: 8px;
 }
 
@@ -658,15 +665,11 @@
 
 .org-people li {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 10px;
   align-items: center;
   padding: 10px 0;
   border-top: 1px solid var(--stroke-soft);
-}
-
-.org-people .org-avatar {
-  grid-row: span 2;
 }
 
 .org-people strong {
@@ -684,7 +687,7 @@
 }
 
 .org-people em {
-  grid-column: 2 / -1;
+  grid-column: 1 / -1;
 }
 
 .org-live {

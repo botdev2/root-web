@@ -26,6 +26,7 @@ const HITS = [
   { id: "episode:workflows-3", label: "Episode 3 - Workflows and Maintenance", hint: "Whiteboard class, about 5 minutes" },
   { id: "episode:privacy-4", label: "Episode 4 - Privacy & Compliance Aspect", hint: "Whiteboard class, about 5 minutes" },
   { id: "episode:revenue-5", label: "Episode 5 - Managing Revenue Streams", hint: "Whiteboard class, about 5 minutes" },
+  { id: "episode:workspace-6", label: "Episode 6 - Introduction to Workspaces", hint: "Whiteboard class, about 5 minutes" },
   { id: "help", label: "Help", hint: "How /root works" },
   { id: "hotkeys", label: "Hotkeys", hint: "Ctrl+/ · keyboard shortcuts" },
   { id: "miles", label: "Miles", hint: "Companion who can click and prompt for you" },

@@ -414,8 +414,8 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
         </nav>
 
         {tab === "overview" && (
-          <>
-            <div className="org-board">
+          <div className="org-board">
+            <div className="org-main">
               <section className="org-panel">
                 <header className="org-panelhead">
                   <h2>What was done</h2>
@@ -453,40 +453,7 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
                 )}
               </section>
 
-              <aside className="org-panel">
-                <header className="org-panelhead">
-                  <h2>Online</h2>
-                  <span>{onlineCount} now</span>
-                </header>
-                <ul className="org-people">
-                  {directory.map((row) => {
-                    const spot = presenceFor(row);
-                    return (
-                      <li key={row.address}>
-                        <Avatar address={row.address} />
-                        <div>
-                          <strong>
-                            {shortenAddress(row.address)}
-                            {row.you && <span className="org-you">You</span>}
-                          </strong>
-                          <small>{row.roleLabel}</small>
-                        </div>
-                        <span className={`org-status is-${spot.state}`}>
-                          <i />
-                          {spot.label}
-                        </span>
-                        <em>{spot.detail}</em>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {live != null && (
-                  <p className="org-live">{live} {live === 1 ? "person" : "people"} on /root right now</p>
-                )}
-              </aside>
-            </div>
-
-            <section className="org-panel org-log">
+              <section className="org-panel org-log">
               <header className="org-panelhead">
                 <h2>Commits</h2>
                 {openBook && <span>{openBook.branch} · {openBook.commits.length}</span>}
@@ -523,11 +490,81 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
                 ))}
               </ol>
             </section>
-          </>
+            </div>
+
+            <div className="org-rail">
+              <aside className="org-panel">
+                <header className="org-panelhead">
+                  <h2>Online</h2>
+                  <span>{onlineCount} now</span>
+                </header>
+                <ul className="org-people">
+                  {directory.map((row) => {
+                    const spot = presenceFor(row);
+                    return (
+                      <li key={row.address}>
+                        <div>
+                          <strong>
+                            {shortenAddress(row.address)}
+                            {row.you && <span className="org-you">You</span>}
+                          </strong>
+                          <small>{row.roleLabel}</small>
+                        </div>
+                        <span className={`org-status is-${spot.state}`}>
+                          <i />
+                          {spot.label}
+                        </span>
+                        <em>{spot.detail}</em>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {live != null && (
+                  <p className="org-live">{live} {live === 1 ? "person" : "people"} on /root right now</p>
+                )}
+              </aside>
+
+              {canInvite && (
+                <aside className="org-side">
+                  <h2>Invite a member</h2>
+                  <p className="org-note">An address that is already a member is updated to the role you pick.</p>
+                  <Field label="Ethereum address" value={invite} onChange={setInvite} placeholder="0x…" />
+                  <div className="org-kicker" style={{ margin: "12px 0 6px" }}>Role</div>
+                  <div className="org-roles">
+                    {(assignable.length ? assignable : [
+                      { id: "administrator", label: "Administrator", summary: "All repositories" },
+                      { id: "developer", label: "Developer", summary: "Edit selected repositories" },
+                      { id: "reader", label: "Read only", summary: "View selected repositories" },
+                    ]).filter((item) => org.role === "owner" || item.id !== "administrator").map((item) => (
+                      <button key={item.id} type="button" className={`org-role${role === item.id ? " is-on" : ""}`} onClick={() => setRole(item.id)}>
+                        <Pill role={item.id} label={item.label} />
+                        <small>{item.summary}</small>
+                      </button>
+                    ))}
+                  </div>
+                  {role === "administrator" ? (
+                    <p className="org-note">Administrators receive every repository in this organization.</p>
+                  ) : (
+                    <>
+                      <div className="org-kicker">Repositories</div>
+                      <div className="org-repos">
+                        {yours.map((repo) => (
+                          <button key={repo.id} type="button" className={picked.includes(repo.id) ? "is-on" : ""} onClick={() => toggle(repo.id)}>
+                            {repo.label}
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <Primary onClick={inviteWallet}>{busy === "invite" ? "Saving…" : "Send invite"}</Primary>
+                </aside>
+              )}
+            </div>
+          </div>
         )}
 
         {tab === "members" && (
-          <div className={canInvite ? "org-layout" : ""}>
+          <div>
             <div className="org-table">
               <div className="org-th">
                 <span>Member</span>
@@ -574,42 +611,6 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
                 );
               })}
             </div>
-
-            {canInvite && (
-              <aside className="org-side">
-                <h2>Invite a member</h2>
-                <p className="org-note">An address that is already a member is updated to the role you pick.</p>
-                <Field label="Ethereum address" value={invite} onChange={setInvite} placeholder="0x…" />
-                <div className="org-kicker" style={{ margin: "12px 0 6px" }}>Role</div>
-                <div className="org-roles">
-                  {(assignable.length ? assignable : [
-                    { id: "administrator", label: "Administrator", summary: "All repositories" },
-                    { id: "developer", label: "Developer", summary: "Edit selected repositories" },
-                    { id: "reader", label: "Read only", summary: "View selected repositories" },
-                  ]).filter((item) => org.role === "owner" || item.id !== "administrator").map((item) => (
-                    <button key={item.id} type="button" className={`org-role${role === item.id ? " is-on" : ""}`} onClick={() => setRole(item.id)}>
-                      <Pill role={item.id} label={item.label} />
-                      <small>{item.summary}</small>
-                    </button>
-                  ))}
-                </div>
-                {role === "administrator" ? (
-                  <p className="org-note">Administrators receive every repository in this organization.</p>
-                ) : (
-                  <>
-                    <div className="org-kicker">Repositories</div>
-                    <div className="org-repos">
-                      {yours.map((repo) => (
-                        <button key={repo.id} type="button" className={picked.includes(repo.id) ? "is-on" : ""} onClick={() => toggle(repo.id)}>
-                          {repo.label}
-                        </button>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <Primary onClick={inviteWallet}>{busy === "invite" ? "Saving…" : "Send invite"}</Primary>
-              </aside>
-            )}
           </div>
         )}
 

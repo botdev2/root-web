@@ -139,7 +139,23 @@ export const HELP = [
     body: "Revenue is a pipe, not a pot. Learn the four kinds of stream, how Ops Pay settles a USDC or ETH payment, play with a revenue mixer against flat hosting costs, and finish the course with a report card.",
     bullets: ["Revenue is a pipe", "Recurring, one-off, fees and shares", "Getting paid: Ops Pay", "The revenue mixer (interactive)", "Keep the books", "Course report card"],
     episode: "revenue-5",
-  },  {
+  },
+  {
+    id: "episode-workspace-6",
+    section: "Guided Tutorials",
+    title: "Episode 6 - Introduction to Workspaces",
+    summary: "A whiteboard class on organizations, roles, and who can touch a repository. About 5 minutes.",
+    body: "Your teacher draws the organization, the four seats, and the invite. You'll match a job to the smallest role that can do it, then answer who is allowed to delete a repository.",
+    bullets: [
+      "A workspace is other wallets on your repositories",
+      "Super Administrator, Administrator, Developer, Read only",
+      "Pick the seat (interactive)",
+      "An invite is an address, a role, and a repository list",
+      "Only the owner can delete a repository",
+    ],
+    episode: "workspace-6",
+  },
+  {
     id: "welcome",
     section: "Introduction",
     title: "Welcome to /root",

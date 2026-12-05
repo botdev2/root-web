@@ -422,6 +422,9 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
               <Row label="Episode 5 · Revenue" value="Whiteboard class">
                 <Ghost onClick={() => onDemo?.("episode:revenue-5")}>Show</Ghost>
               </Row>
+              <Row label="Episode 6 · Workspace" value="Whiteboard class">
+                <Ghost onClick={() => onDemo?.("episode:workspace-6")}>Show</Ghost>
+              </Row>
             </Card>
           </Section>
         </>

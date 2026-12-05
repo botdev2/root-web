@@ -174,6 +174,7 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
   const [logsReady, setLogsReady] = useState(false);
   const [focus, setFocus] = useState("");
   const [live, setLive] = useState(null);
+  const [feedPage, setFeedPage] = useState(0);
 
   const load = async () => {
     if (!token) return;
@@ -283,6 +284,8 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
     .sort((a, b) => String(b.iso).localeCompare(String(a.iso))), [books]);
 
   const openBook = books.find((repo) => repo.id === focus) || books[0] || null;
+  const feedPages = Math.max(1, Math.ceil(activity.length / 3));
+  const feedAt = Math.min(feedPage, feedPages - 1);
 
   const presenceFor = (row) => {
     if (row.you) return { state: "online", label: "Online", detail: "Viewing Workspace" };
@@ -416,15 +419,14 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
               <section className="org-panel">
                 <header className="org-panelhead">
                   <h2>What was done</h2>
-                  <span>{activity.length ? `${Math.min(activity.length, 12)} events` : ""}</span>
+                  <span>{activity.length ? `${activity.length} events` : ""}</span>
                 </header>
                 {!logsReady && <p className="org-note">Reading repository history…</p>}
                 {logsReady && activity.length === 0 && <p className="org-note">No commits in this organization yet.</p>}
                 <ol className="org-feed">
-                  {activity.slice(0, 12).map((item) => (
+                  {activity.slice(feedAt * 3, feedAt * 3 + 3).map((item) => (
                     <li key={`${item.repoId}-${item.sha}`}>
                       <button type="button" className="org-event" onClick={() => setFocus(item.repoId)}>
-                        <Avatar address={item.wallet} />
                         <div className="org-eventbody">
                           <p>
                             <strong>{shortenAddress(item.wallet) || "Someone"}</strong>
@@ -442,6 +444,13 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
                     </li>
                   ))}
                 </ol>
+                {activity.length > 3 && (
+                  <div className="org-pages">
+                    <button type="button" disabled={feedAt === 0} onClick={() => setFeedPage(feedAt - 1)}>Previous</button>
+                    <span>{feedAt * 3 + 1}–{Math.min(activity.length, feedAt * 3 + 3)} of {activity.length}</span>
+                    <button type="button" disabled={feedAt >= feedPages - 1} onClick={() => setFeedPage(feedAt + 1)}>Next</button>
+                  </div>
+                )}
               </section>
 
               <aside className="org-panel">
@@ -493,7 +502,6 @@ export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
                 {(openBook?.commits || []).map((commit) => (
                   <li key={`${openBook.id}-${commit.sha}`}>
                     <div className="org-commit">
-                      <Avatar address={commit.wallet} />
                       <div>
                         <strong>{commit.message}</strong>
                         <small>

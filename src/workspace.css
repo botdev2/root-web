@@ -624,6 +624,32 @@
   color: var(--faint);
 }
 
+.org-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 10px;
+  font-size: 12px;
+  color: var(--faint);
+}
+
+.org-pages button {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--stroke);
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.org-pages button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
 .org-eventbody code,
 .org-commit code {
   font-family: ui-monospace, Consolas, monospace;

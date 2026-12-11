@@ -63,6 +63,7 @@ export default function Sidebar({
   onAvatar,
   busy = null,
   onDeleteChat,
+  onDeleteAllChats,
   onDeleteProject,
 }) {
   const state = useAppState();
@@ -184,7 +185,14 @@ export default function Sidebar({
         <div>
           <div data-tour="chats-head" className="mb-1 flex items-center justify-between px-2 pt-3">
             <span className="text-[12px] text-[var(--faint)]">Chats</span>
-            {walletReady && <span className="text-[11px] text-[var(--faint)]">{Math.min(chats.length, convoMax)}/{convoMax}</span>}
+            <span className="flex items-center gap-2">
+              {walletReady && chats.length > 0 && (
+                <button type="button" onClick={() => onDeleteAllChats?.()} className="text-[11px] text-[var(--faint)] hover:text-[var(--ink)]">
+                  Delete all
+                </button>
+              )}
+              {walletReady && <span className="text-[11px] text-[var(--faint)]">{Math.min(chats.length, convoMax)}/{convoMax}</span>}
+            </span>
           </div>
           {chats.length === 0 && (
             <div className="px-2 py-1.5 text-[12.5px] text-[var(--muted)]">{walletReady ? "No chats yet." : "Sign in to see chats."}</div>

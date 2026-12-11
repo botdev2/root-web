@@ -16,6 +16,7 @@ import {
   claimGift,
   readCredits,
   readUserStats,
+  removeAllConversations,
   removeConversation,
   replaceNotes,
   reportQuestEvent,
@@ -521,7 +522,7 @@ export default function App() {
       return;
     }
     if (id === "paper") {
-      window.location.href = "/paper";
+      setView("help");
     }
   };
   const hotkeyRef = useRef(runHotkey);
@@ -658,6 +659,8 @@ export default function App() {
   }, [view, opsToken, address]);
 
   const [claimingGift, setClaimingGift] = useState(false);
+  const [repoDelete, setRepoDelete] = useState(null);
+  const [repoTyped, setRepoTyped] = useState("");
   const claimChristmas = async () => {
     if (!address || claimingGift || credit?.gift?.claimed) return;
     setClaimingGift(true);
@@ -1663,11 +1666,35 @@ export default function App() {
     notice("Chat deleted.");
   };
 
-  const removeProject = async (project) => {
-    if (!opsToken || !project?.owner || !project?.label) return;
+  const removeAllChats = async () => {
+    if (!address || cloudSessions.length === 0) return;
+    if (!window.confirm(`Delete all ${cloudSessions.length} chats?`)) return;
+    try {
+      await removeAllConversations(address);
+    } catch (error) {
+      notice(error.message || "The chats could not be deleted.");
+      return;
+    }
+    setCloudSessions([]);
+    setLocal({});
+    setView("home");
+    setSessionId(null);
+    setSessionTitle("New Agent");
+    setDraft("");
+    setUsagePercent(0);
+    notice("All chats deleted.");
+  };
+
+  const removeProject = (project) => {
+    if (!opsToken || !project?.owner || !project?.label || project.shared) return;
+    setRepoTyped("");
+    setRepoDelete(project);
+  };
+
+  const confirmRepoDelete = async () => {
+    const project = repoDelete;
+    if (!project || repoTyped !== project.label) return;
     const related = cloudSessions.filter((item) => item.projectId === project.id);
-    const extra = related.length ? ` Its ${related.length} chat${related.length === 1 ? "" : "s"} go with it.` : "";
-    if (!window.confirm(`Delete ${project.label} from the Hub?${extra}`)) return;
     try {
       await deleteHubRepo({ token: opsToken, owner: project.owner, name: project.label });
     } catch (error) {
@@ -1678,6 +1705,8 @@ export default function App() {
     setOpsProjects((prev) => (prev || []).filter((item) => item.id !== project.id));
     if (opsProjectId === project.id) setOpsProjectId("");
     for (const item of related) forgetChat(item.id);
+    setRepoDelete(null);
+    setRepoTyped("");
     notice(project.label + " deleted.");
   };
 
@@ -1750,7 +1779,7 @@ export default function App() {
         openHotkeys: () => setHotkeysOpen(true),
         openPalette: () => setPaletteOpen(true),
         openPaper: () => {
-          window.location.href = "/paper";
+          setView("help");
         },
         newChat: () => {
           setView("home");
@@ -1852,6 +1881,7 @@ export default function App() {
               }}
               onSession={(id, title) => openSession(id, title, title === "Trades" ? "trades" : "chat")}
               onDeleteChat={removeChat}
+              onDeleteAllChats={removeAllChats}
               onDeleteProject={removeProject}
             />
           </div>
@@ -2443,7 +2473,7 @@ export default function App() {
               return;
             }
             if (id === "paper") {
-              window.location.href = "/paper";
+              openView("help");
               return;
             }
             openView(id);
@@ -2476,6 +2506,49 @@ export default function App() {
       />
       <WalletSync />
       {unlockOpen && <SignupOverlay onClose={() => setUnlockOpen(false)} />}
+      {repoDelete && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4" onClick={() => setRepoDelete(null)}>
+          <div
+            className="frost-panel w-full max-w-md rounded-2xl border border-[var(--stroke)] p-5"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2 className="text-[18px]">Delete {repoDelete.label}</h2>
+            <p className="mt-2 text-[13px] leading-5 text-[var(--muted)]">
+              This removes the repository from the Hub, including its files and history. It cannot be undone.
+            </p>
+            <ul className="mt-3 list-disc space-y-1 pl-5 text-[13px] text-[var(--muted)]">
+              <li>Repository: {repoDelete.label}</li>
+              <li>
+                {cloudSessions.filter((item) => item.projectId === repoDelete.id).length
+                  ? `Chats that go with it: ${cloudSessions.filter((item) => item.projectId === repoDelete.id).map((item) => item.title || "Untitled").join(", ")}`
+                  : "No chats are attached to it."}
+              </li>
+            </ul>
+            <label className="mt-4 block text-[12px] text-[var(--faint)]">
+              Type {repoDelete.label} to confirm
+              <input
+                autoFocus
+                value={repoTyped}
+                onChange={(event) => setRepoTyped(event.target.value)}
+                className="mt-1 h-10 w-full rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-3 text-[13px] text-[var(--ink)] outline-none"
+              />
+            </label>
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setRepoDelete(null)} className="h-9 rounded-lg px-3 text-[13px] text-[var(--muted)]">
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={repoTyped !== repoDelete.label}
+                onClick={confirmRepoDelete}
+                className="h-9 rounded-lg bg-[var(--rose,#e07a72)] px-3 text-[13px] text-white disabled:opacity-40"
+              >
+                Delete repository
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

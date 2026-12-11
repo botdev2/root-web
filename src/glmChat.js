@@ -58,6 +58,10 @@ export function removeConversation(address, id) {
   return call("/v1/conversations/" + encodeURIComponent(id), { address, method: "DELETE" });
 }
 
+export function removeAllConversations(address) {
+  return call("/v1/conversations", { address, method: "DELETE" });
+}
+
 export function sendTurn(address, body) {
   return call("/v1/chat/turn", { address, method: "POST", body });
 }

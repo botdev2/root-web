@@ -32,12 +32,21 @@ export default function HomeView({ onChip, onTemplates, onShip, onShipDemo, cloc
           />
         ) : (
           <div className="max-w-[560px] text-center">
-            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-              <button type="button" onClick={onShip || onTemplates} className="text-[14px] text-[var(--muted)] hover:text-[var(--ink)]">
-                Ship an app <span className="text-[11px] text-[var(--faint)]">3 steps</span>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={onShip || onTemplates}
+                className="inline-flex h-10 items-center gap-2 rounded-full border border-[var(--stroke)] bg-[color-mix(in_srgb,var(--panel)_90%,transparent)] px-4 text-[13.5px] text-[var(--ink)] shadow-sm hover:bg-[var(--panel)]"
+              >
+                Ship an app
+                <span className="rounded-full border border-[var(--stroke)] px-1.5 py-px text-[10.5px] text-[var(--muted)]">3 steps</span>
               </button>
               {onShipDemo && (
-                <button type="button" onClick={onShipDemo} className="text-[14px] text-[var(--muted)] hover:text-[var(--ink)]">
+                <button
+                  type="button"
+                  onClick={onShipDemo}
+                  className="inline-flex h-10 items-center rounded-full bg-[var(--accent)] px-4 text-[13.5px] text-[var(--bg)] shadow-sm hover:opacity-90"
+                >
                   Watch a demo
                 </button>
               )}

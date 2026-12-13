@@ -124,7 +124,7 @@ export default function Tour({ live, controls, onClose, autoplay = false, episod
   const cardRef = useRef(null);
   const viewport = useViewport();
 
-  const [phase, setPhase] = useState("intro");
+  const [phase, setPhase] = useState("steps");
   const [leaving, setLeaving] = useState(false);
   const [index, setIndex] = useState(0);
   const [auto, setAuto] = useState(autoplay);
@@ -351,6 +351,10 @@ export default function Tour({ live, controls, onClose, autoplay = false, episod
 
   useEffect(() => () => {
     run.current += 1;
+  }, []);
+
+  useEffect(() => {
+    enterStep(settle(script, -1));
   }, []);
 
   useEffect(() => {

@@ -2585,6 +2585,13 @@ export default function App() {
       {inviteOpen && (
         <InviteGate
           address={address}
+          onWalkthrough={() => {
+            setInviteOpen(false);
+            const resolve = inviteWait.current;
+            inviteWait.current = null;
+            resolve?.(false);
+            startTour();
+          }}
           onDone={(opened) => {
             setInviteOpen(false);
             const resolve = inviteWait.current;

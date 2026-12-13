@@ -74,7 +74,7 @@ export default function SignupOverlay({ onClose }) {
               </button>
             </div>
             <div className="mt-3 text-[11.5px] text-[var(--faint)]">
-              Flash sale · $19.99 + VAT · or 20 USDC / 1,000 $PALM
+              INVITE ONLY
             </div>
           </div>
 

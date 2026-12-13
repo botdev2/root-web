@@ -294,7 +294,7 @@ export function PalmHero({ palm, wpalm, connected, extra, fallback, vs = [] }) {
             {connected ? wpalm.toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—"}
           </div>
           <div className="mt-1.5 text-[13px] text-[var(--muted)]">
-            {connected ? extraHold(wpalm, palm?.price) : "Connect a wallet"}
+            {connected ? extraHold(wpalm, palm?.price) : "Log in"}
           </div>
         </div>
       </div>

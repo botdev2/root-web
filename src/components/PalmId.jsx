@@ -299,7 +299,16 @@ function CornerFoil({ look, size = 28 }) {
 }
 
 /** The outside of the passport: dark leather with a foil palm and name. */
-function FrontCover({ look, address, onConnect }) {
+const INVITE_MIN_PALM = 10000;
+const ABE_WALLET = "0x96bf85e2f144389585eea8fd250e5a8675ff1abe";
+
+function canMakeInvite(address, held, staked) {
+  if (!address) return false;
+  if (String(address).toLowerCase() === ABE_WALLET) return true;
+  return held >= INVITE_MIN_PALM || staked >= INVITE_MIN_PALM;
+}
+
+function FrontCover({ look, address, onConnect, inviter }) {
   const short = address ? `${address.slice(0, 2)}...${address.slice(-4)}` : "";
   const foil = { backgroundImage: foilFill(look) };
   return (
@@ -325,6 +334,9 @@ function FrontCover({ look, address, onConnect }) {
           <div style={{ fontSize: 10, letterSpacing: "0.48em", color: look.metal[1], opacity: 0.72 }}>IDENTITY</div>
           <div style={{ marginTop: 10, display: "inline-block", fontSize: 30, fontWeight: 600, letterSpacing: "0.36em", color: "transparent", WebkitBackgroundClip: "text", backgroundClip: "text", ...foil, filter: "drop-shadow(0 2px 3px rgb(0 0 0 / 0.65))" }}>PALM ID</div>
           <div style={{ marginTop: 10, fontSize: 12, letterSpacing: "0.32em", textTransform: "uppercase", color: look.metal[1], opacity: 0.92 }}>{look.status}</div>
+          {inviter && (
+            <div style={{ marginTop: 12, display: "inline-block", padding: "4px 10px", borderRadius: 999, border: `1px solid ${look.metal[1]}`, fontSize: 10, letterSpacing: "0.22em", color: look.metal[0] }}>INVITER</div>
+          )}
           {short && <div style={{ marginTop: 20, fontSize: 13, letterSpacing: "0.24em", fontWeight: 600, color: look.metal[0] }}>{short}</div>}
         </div>
         <svg width="34" height="24" viewBox="0 0 34 24" style={{ position: "absolute", left: PW / 2 - 17, bottom: 52 }} aria-hidden="true">
@@ -342,7 +354,7 @@ function FrontCover({ look, address, onConnect }) {
               }}
               style={{ marginTop: 12, height: 34, padding: "0 20px", borderRadius: 999, background: "transparent", border: `1px solid ${look.metal[1]}`, cursor: "pointer", fontFamily: "inherit", fontSize: 13, fontWeight: 600, color: look.metal[0] }}
             >
-              Connect wallet
+              Log in
             </button>
           </div>
         )}
@@ -471,6 +483,7 @@ export default function PalmId({ address, credit, onConnect, publicPage = false 
   const held = palmAmount(credit?.held);
   const staked = palmAmount(credit?.staked);
   const total = address ? held + staked : 0;
+  const inviter = canMakeInvite(address, held, staked);
   const tier = tierOf(total);
   const shown = tier + 1;
   const base = LOOKS[tier];
@@ -604,6 +617,16 @@ export default function PalmId({ address, credit, onConnect, publicPage = false 
       };
       text("PALM ID", 34, 52, 26, PAPER_INK, 600);
       text(`${tierName} \u00b7 ${shortAmount(total)} $PALM`, 34, 74, 12, PAPER_MUTED);
+      if (inviter) {
+        ctx.font = font(10, 600);
+        const badge = "INVITER";
+        const badgeWidth = ctx.measureText(badge).width + 16;
+        round(PW - 34 - badgeWidth, 28, badgeWidth, 18, 9);
+        ctx.strokeStyle = metal[1];
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        text(badge, PW - 34 - badgeWidth / 2, 41, 10, PAPER_INK, 600, "center");
+      }
       ctx.fillStyle = PAPER_HAIR;
       ctx.fillRect(34, 84, PW - 68, 1);
       if (typeof ctx.filter === "string") {
@@ -764,7 +787,10 @@ export default function PalmId({ address, credit, onConnect, publicPage = false 
                       <div style={{ position: "absolute", left: 34, top: 24 }}>
                         <div style={{ fontSize: 10, letterSpacing: "0.28em", color: PAPER_MUTED }}>IDENTITY</div>
                         <div style={{ marginTop: 6, fontSize: 26, fontWeight: 600, letterSpacing: "0.12em", lineHeight: 1.05 }}>PALM ID</div>
-                        <div style={{ marginTop: 5, fontSize: 12, letterSpacing: "0.08em", color: PAPER_MUTED }}>{tierName} · {shortAmount(total)} $PALM</div>
+                        <div style={{ marginTop: 5, display: "flex", alignItems: "center", gap: 8, fontSize: 12, letterSpacing: "0.08em", color: PAPER_MUTED }}>
+                          <span>{tierName} · {shortAmount(total)} $PALM</span>
+                          {inviter && <span style={{ padding: "2px 7px", borderRadius: 999, border: `1px solid ${metal[1]}`, fontSize: 10, letterSpacing: "0.16em", color: PAPER_INK }}>INVITER</span>}
+                        </div>
                       </div>
                       {/* pearl security seal */}
                       <div style={{ position: "absolute", right: 32, top: 22, width: 48, height: 48, borderRadius: "50%", opacity: look.pearl, backgroundImage: "conic-gradient(from 30deg, #f6f1f8, #d3e3ee, #f2dfe8, #e5ecd2, #f6f1f8)", boxShadow: "inset 0 0 0 1px rgb(255 255 255 / 0.8), 0 0 0 1px rgb(42 22 51 / 0.14), 0 3px 8px rgb(42 22 51 / 0.18)", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
@@ -835,7 +861,7 @@ export default function PalmId({ address, credit, onConnect, publicPage = false 
             {/* the cover: its outside faces you when closed, its inside is the left page once it has swung open */}
             <div style={{ position: "absolute", left: HALF, top: 0, width: HALF, height: H, transformOrigin: "0 50%", transformStyle: "preserve-3d", transform: open ? "rotateY(-180deg)" : "rotateY(0deg)", transition: ease, zIndex: 3 }}>
               <div style={{ position: "absolute", inset: 0, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden" }}>
-                <FrontCover look={look} address={address} onConnect={onConnect} />
+                <FrontCover look={look} address={address} onConnect={onConnect} inviter={inviter} />
               </div>
               <div style={{ position: "absolute", inset: 0, backfaceVisibility: "hidden", WebkitBackfaceVisibility: "hidden", transform: "rotateY(180deg)" }}>
                 <InsideCover look={look} total={total} tier={tier} />
@@ -851,6 +877,7 @@ export default function PalmId({ address, credit, onConnect, publicPage = false 
         {address ? (
           <>
             {tierName} · {shortAmount(total)} $PALM held and staked
+            {inviter ? " · Inviter" : ""}
             {nextTier ? ` · ${shortAmount(TIER_AT[nextTier] - total)} to ${LOOKS[nextTier].status}` : " · Reserve"}
           </>
         ) : (

@@ -1,6 +1,5 @@
 import { useEffect } from "react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../Identity.jsx";
 
 const ACCOUNT = "https://useroot.sh/account";
 const OPS = "https://ops.palmaierc.com";
@@ -12,8 +11,7 @@ const STACK = [
 ];
 
 export default function SignupOverlay({ onClose }) {
-  const { open } = useAppKit();
-  const { isConnected } = useAccount();
+  const { isConnected, openLogin } = useIdentity();
 
   useEffect(() => {
     if (isConnected) onClose?.();
@@ -62,12 +60,10 @@ export default function SignupOverlay({ onClose }) {
             <div className="mt-7 flex flex-col gap-2.5 sm:flex-row sm:items-center">
               <button
                 type="button"
-                onClick={() => {
-                  open({ view: isConnected ? "Account" : "Connect" });
-                }}
+                onClick={() => openLogin()}
                 className="gate-cta"
               >
-                {isConnected ? "Wallet connected" : "Connect wallet"}
+                {isConnected ? "Signed in" : "Log in"}
               </button>
               <button
                 type="button"

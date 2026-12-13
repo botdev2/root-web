@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount, useSignMessage } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { useAppState } from "../../AppState.jsx";
 import {
   OPS_PANELS,
@@ -18,9 +17,7 @@ import { Card, Field, Ghost, Page, Primary, Section } from "../ui.jsx";
 
 export default function PluginsView({ token: boundToken = "", onToken }) {
   const { notice } = useAppState();
-  const { open } = useAppKit();
-  const { address, isConnected } = useAccount();
-  const { signMessageAsync } = useSignMessage();
+  const { address, isConnected, signMessageAsync, openLogin } = useIdentity();
   const [token, setToken] = useState(boundToken);
   const [apps, setApps] = useState(() => readCache(address, "apps") || []);
   const [orders, setOrders] = useState(() => readCache(address, "orders") || []);
@@ -88,7 +85,7 @@ export default function PluginsView({ token: boundToken = "", onToken }) {
 
   const signIn = async () => {
     if (!address) {
-      open({ view: "Connect" });
+      openLogin();
       return;
     }
     setSigning(true);
@@ -171,7 +168,7 @@ export default function PluginsView({ token: boundToken = "", onToken }) {
             Sign out
           </Ghost>
         ) : (
-          <Primary onClick={signIn}>{signing ? "Waiting…" : isConnected ? "Sign in" : "Connect wallet"}</Primary>
+          <Primary onClick={signIn}>{signing ? "Waiting…" : isConnected ? "Sign in" : "Log in"}</Primary>
         )}
       </div>
 

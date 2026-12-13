@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount, useSignMessage } from "wagmi";
+import { useIdentity } from "./Identity.jsx";
 import {
   archiveConversation,
   createConversation,
@@ -232,9 +231,7 @@ export default function App() {
   const inviteWait = useRef(null);
   const inviteMutedUntil = useRef(0);
   const [userStats, setUserStats] = useState(null);
-  const { address, isConnected } = useAccount();
-  const { signMessageAsync } = useSignMessage();
-  const { open } = useAppKit();
+  const { address, isConnected, signMessageAsync, openLogin } = useIdentity();
   const opsSignAttempt = useRef("");
   const signOpsRef = useRef(signMessageAsync);
   signOpsRef.current = signMessageAsync;
@@ -1098,8 +1095,8 @@ export default function App() {
     const value = text.trim();
     if (!value && attachments.length === 0) return;
     if (!isConnected || !address) {
-      notice("Connect a wallet to use Hamrin 1.0.");
-      open({ view: "Connect" });
+      notice("Log in to use Hamrin 1.0.");
+      openLogin();
       return;
     }
     if (!(await ensureInvite())) return;
@@ -1309,7 +1306,7 @@ export default function App() {
   };
 
   const runSavedAutomation = async (item, { openChat = false } = {}) => {
-    if (!isConnected || !address) throw new Error("Connect a wallet to use Hamrin 1.0.");
+    if (!isConnected || !address) throw new Error("Log in to use Hamrin 1.0.");
     if (!(await ensureInvite({ quiet: true }))) throw new Error("Root is invite only. A referral or 10,000 $PALM is required.");
     const token = readOpsSession(address);
     if (!token) throw new Error("Sign in with the connected wallet so the changes can be committed.");
@@ -2411,7 +2408,7 @@ export default function App() {
         signedIn={!!opsToken}
         credit={credit}
         onTour={startTour}
-        onConnect={() => open({ view: "Connect" })}
+        onConnect={() => openLogin()}
         onClose={() => {
           setAvatarOn(false);
           try {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { useAppState } from "../../AppState.jsx";
 import { DAY_PART_META, DAY_PARTS, dayPartFromDate } from "../../dayClock.js";
 import { noteLinkLabel, todayKey } from "../../dayNotes.js";
@@ -28,7 +28,7 @@ function remindOptions() {
 }
 
 export default function NotesView({ hubProjects = [], cloudSessions = [], records = [], workingNoteId = "", onOpenChat, onOpenProject, onRun }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = useIdentity();
   const {
     dayGoals,
     addDayGoal,
@@ -474,7 +474,7 @@ export default function NotesView({ hubProjects = [], cloudSessions = [], record
             <Primary onClick={onAdd}>{busy === "add" ? "Saving…" : "Add note"}</Primary>
           </div>
           {!isConnected && (
-            <div className="text-[12px] text-[var(--faint)]">Connect a wallet to keep notes in the shared day ledger.</div>
+            <div className="text-[12px] text-[var(--faint)]">Log in to keep notes in the shared day ledger.</div>
           )}
         </Card>
       </Section>

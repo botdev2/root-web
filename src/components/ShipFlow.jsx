@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount, useSignMessage } from "wagmi";
+import { useIdentity } from "../Identity.jsx";
 import { useAppState } from "../AppState.jsx";
 import { acceptOpsSession, opsFetch, publishHubSite, readHubApps, readOpsSession, signOpsSession } from "../opsApi.js";
 import { projectFolderName } from "../projectSeed.js";
@@ -29,9 +28,7 @@ function tourRunning() {
 
 export default function ShipFlow({ open, onClose, opsToken, onOpsToken, onCreateProject, onOpenOps, onDemo }) {
   const { completeOnboarding, notice } = useAppState();
-  const { address, isConnected } = useAccount();
-  const { open: openWallet } = useAppKit();
-  const { signMessageAsync } = useSignMessage();
+  const { address, isConnected, signMessageAsync, openLogin } = useIdentity();
   const [step, setStep] = useState(1);
   const [kindId, setKindId] = useState("landing");
   const [name, setName] = useState("my-site");
@@ -81,7 +78,7 @@ export default function ShipFlow({ open, onClose, opsToken, onOpsToken, onCreate
 
   const signIn = async () => {
     if (!isConnected || !address) {
-      openWallet({ view: "Connect" });
+      openLogin();
       return;
     }
     setBusy(true);
@@ -141,7 +138,7 @@ export default function ShipFlow({ open, onClose, opsToken, onOpsToken, onCreate
       return;
     }
     if (!isConnected || !address) {
-      openWallet({ view: "Connect" });
+      openLogin();
       return;
     }
     if (!signedIn) {
@@ -223,7 +220,7 @@ export default function ShipFlow({ open, onClose, opsToken, onOpsToken, onCreate
             label: busy
               ? "Working…"
               : !isConnected
-                ? "Connect wallet"
+                ? "Log in"
                 : !signedIn
                   ? factor
                     ? "Confirm code"

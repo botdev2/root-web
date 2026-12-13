@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAppKit } from "@reown/appkit/react";
-import { useAccount, useDisconnect } from "wagmi";
+import { useDisconnect } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { useAppState } from "../../AppState.jsx";
 import { shortenAddress } from "../../web3/config.js";
 import {
@@ -23,16 +24,19 @@ import { Page, Card, Tabs, Row, Field, Ghost, Primary, Toggle, Section } from ".
 import PalmId from "../PalmId.jsx";
 import PalmTxList from "../PalmTx.jsx";
 import { APP_VERSION, authenticatorUrl } from "../../version.js";
+import { inviteCodeFromLocation } from "../../referrals.js";
+import ReferralsPanel from "./ReferralsPanel.jsx";
 
 export default function AccountView() {
   const { notice } = useAppState();
   const { open } = useAppKit();
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, mode, openLogin, clearKey } = useIdentity();
   const { disconnect } = useDisconnect();
   const [showWallet, setShowWallet] = useState(readShowWalletTab);
-  const [tab, setTab] = useState("account");
+  const [tab, setTab] = useState(() => (inviteCodeFromLocation() ? "referrals" : "account"));
   const tabs = [
     { id: "account", label: "Account" },
+    { id: "referrals", label: "Referrals" },
     { id: "manager", label: "Account Manager" },
     ...(showWallet ? [{ id: "wallet", label: "Wallet" }] : []),
     { id: "skills", label: "Skills" },
@@ -50,29 +54,36 @@ export default function AccountView() {
         <AccountPanel
           address={address}
           isConnected={isConnected}
+          mode={mode}
           showWallet={showWallet}
           onShowWallet={(value) => {
             setShowWallet(value);
             writeShowWalletTab(value);
             if (value) setTab("wallet");
           }}
-          onConnect={() => open({ view: "Connect" })}
+          onConnect={() => openLogin()}
           onWallet={() => open({ view: "Account" })}
           onDisconnect={() => {
+            if (mode === "key") {
+              clearKey();
+              notice("Key signed out of this browser.");
+              return;
+            }
             disconnect();
             notice("Wallet disconnected.");
           }}
         />
       )}
+      {tab === "referrals" && <ReferralsPanel address={isConnected ? address : ""} notice={notice} />}
       {tab === "manager" && <ManagerPanel notice={notice} />}
-      {tab === "wallet" && showWallet && <WalletPanel address={address} isConnected={isConnected} notice={notice} onConnect={() => open({ view: "Connect" })} />}
+      {tab === "wallet" && showWallet && <WalletPanel address={address} isConnected={isConnected} notice={notice} onConnect={() => openLogin()} />}
       {tab === "skills" && <SkillsPanel notice={notice} />}
       {tab === "profile" && <ProfilePanel address={address} notice={notice} />}
     </Page>
   );
 }
 
-function AccountPanel({ address, isConnected, showWallet, onShowWallet, onConnect, onWallet, onDisconnect }) {
+function AccountPanel({ address, isConnected, mode, showWallet, onShowWallet, onConnect, onWallet, onDisconnect }) {
   const [credit, setCredit] = useState(null);
   const [txs, setTxs] = useState(null);
   useEffect(() => {
@@ -102,7 +113,7 @@ function AccountPanel({ address, isConnected, showWallet, onShowWallet, onConnec
   }, [address, isConnected]);
   const rate = Number(credit?.palmPerCredit) || PALM_PER_CREDIT;
   const creditLine = !isConnected
-    ? "Connect a wallet"
+    ? "Log in"
     : credit
       ? `${formatCredits(credit.remaining)} of ${formatCredits(credit.allowance)} · ${rate.toLocaleString()} $PALM = 1 credit · resets ${String(credit.resetsAt || "").slice(0, 10)}`
       : "Sign in to read this window";
@@ -119,7 +130,7 @@ function AccountPanel({ address, isConnected, showWallet, onShowWallet, onConnec
     ) : null}
     {isConnected && address ? <PalmTxList txs={txs} loading={txs === null} /> : null}
     <Card>
-      <Row label="Status" value={isConnected ? "Wallet connected" : "Guest — browsing"} />
+      <Row label="Status" value={isConnected ? (mode === "key" ? "Key signed in" : "Wallet connected") : "Guest — browsing"} />
       <Row label="Web version" value={`${typeof document !== "undefined" && document.documentElement.dataset.shell === "mobile" ? "Mobile" : "Desktop"} ${APP_VERSION}. Lifetime unlock lives on the same wallet.`} />
       <Row label="Address" value={address ? shortenAddress(address) : "Not connected"} />
       <Row label="Hamrin credits" value={creditLine} />
@@ -133,7 +144,7 @@ function AccountPanel({ address, isConnected, showWallet, onShowWallet, onConnec
             <Ghost onClick={onDisconnect}>Disconnect</Ghost>
           </>
         ) : (
-          <Primary onClick={onConnect}>Connect wallet</Primary>
+          <Primary onClick={onConnect}>Log in</Primary>
         )}
         <Ghost onClick={() => window.open(ACCOUNT_URL, "_blank", "noopener,noreferrer")}>useroot.sh/account</Ghost>
       </div>
@@ -176,9 +187,9 @@ function WalletPanel({ address, isConnected, notice, onConnect }) {
   if (!isConnected) {
     return (
       <Card className="p-4">
-        <div className="text-[14px]">Connect a wallet to read ETH, $PALM, and stake.</div>
+        <div className="text-[14px]">Log in to read ETH, $PALM, and stake.</div>
         <div className="mt-3">
-          <Primary onClick={onConnect}>Connect wallet</Primary>
+          <Primary onClick={onConnect}>Log in</Primary>
         </div>
       </Card>
     );

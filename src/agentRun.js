@@ -274,7 +274,7 @@ function formatPage(data) {
 }
 
 async function runWebTool(name, call, address, lookups) {
-  if (!address) throw new Error("Connect a wallet to use web access.");
+  if (!address) throw new Error("Log in to use web access.");
   if (lookups.count >= MAX_LOOKUPS) throw new Error("The lookup limit for this question was reached. Answer from what you have.");
   lookups.count += 1;
   if (name === "web_search") {

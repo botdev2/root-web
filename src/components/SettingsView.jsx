@@ -3,8 +3,7 @@ import Pager, { usePaged } from "./Pager.jsx";
 import { THEMES, WALLPAPERS } from "../themes.js";
 import { useAppState } from "../AppState.jsx";
 import { useLayout } from "../layout.jsx";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../Identity.jsx";
 import { formatModelLabel } from "../models.js";
 import { Page, Card, Tabs, Row, Toggle, Ghost, Section, Field, Primary } from "./ui.jsx";
 
@@ -31,8 +30,7 @@ const FONTS = [
 export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper, initialTab, onPrompt, onLayout, onDemo, marketOn = false, onMarket }) {
   const { custom, reset: resetLayout } = useLayout();
   const { project, model, fontId, setFontId, notice, prefs, togglePref, setPrefs, videos, upsertVideo, deleteVideo } = useAppState();
-  const { isConnected } = useAccount();
-  const { open } = useAppKit();
+  const { isConnected, openLogin } = useIdentity();
   const [tab, setTab] = useState(initialTab || "appearance");
   const [imagePrompt, setImagePrompt] = useState("");
   const [videoId, setVideoId] = useState(videos[0]?.id || "");
@@ -65,7 +63,7 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
       {tab === "general" && (
         <Card>
           <Row label="Workspace" value={`${project.label} · ${project.remote}`} />
-          <Row label="Default model" value={isConnected ? formatModelLabel(model) : "Connect a wallet"} />
+          <Row label="Default model" value={isConnected ? formatModelLabel(model) : "Log in"} />
           <Row label="Auto-Prompt" value="Rewrite asks into a brief">
             <Toggle on={flags.autoprompt} onClick={() => toggle("autoprompt")} />
           </Row>
@@ -228,8 +226,8 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
               <Ghost active>Active</Ghost>
             </Row>
           ) : (
-            <Row label="Models" value="Connect a wallet to use Hamrin 1.0">
-              <Primary onClick={() => open({ view: "Connect" })}>Connect wallet</Primary>
+            <Row label="Models" value="Log in to use Hamrin 1.0">
+              <Primary onClick={() => openLogin()}>Log in</Primary>
             </Row>
           )}
         </Card>

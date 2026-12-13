@@ -57,21 +57,25 @@ if (isTV) {
     import("./web3/config.js"),
     import("./layout.jsx"),
     import("./App.jsx"),
-  ]).then(([query, wagmi, state, web3, layout, app]) => {
+    import("./Identity.jsx"),
+  ]).then(([query, wagmi, state, web3, layout, app, identity]) => {
     const { QueryClientProvider } = query;
     const { WagmiProvider } = wagmi;
     const { AppStateProvider } = state;
     const { LayoutProvider } = layout;
     const App = app.default;
+    const { IdentityProvider } = identity;
     root.render(
       <StrictMode>
         <WagmiProvider config={web3.wagmiConfig}>
           <QueryClientProvider client={web3.queryClient}>
-            <AppStateProvider>
-              <LayoutProvider>
-                <App />
-              </LayoutProvider>
-            </AppStateProvider>
+            <IdentityProvider>
+              <AppStateProvider>
+                <LayoutProvider>
+                  <App />
+                </LayoutProvider>
+              </AppStateProvider>
+            </IdentityProvider>
           </QueryClientProvider>
         </WagmiProvider>
       </StrictMode>,

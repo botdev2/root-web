@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { money, palmAmount, usd, usePalmUsd, wpalmOf } from "../../market.js";
 import {
   CATEGORIES,
@@ -29,7 +29,7 @@ import { trackActivity } from "../../milesGreeting.js";
 import { Card, Field, Ghost, Page, Primary, Section, Tabs } from "../ui.jsx";
 
 export default function MarketplaceView({ credit = null }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = useIdentity();
   const price = usePalmUsd();
   const [store, setStore] = useState(() => loadMarketplace());
   const [tab, setTab] = useState("browse");
@@ -64,7 +64,7 @@ export default function MarketplaceView({ credit = null }) {
   function onCreate(event) {
     event.preventDefault();
     if (!isConnected || !address) {
-      setFlash("Connect a wallet to list.");
+      setFlash("Log in to list.");
       return;
     }
     const result = createListing(store, {
@@ -123,7 +123,7 @@ export default function MarketplaceView({ credit = null }) {
           <FeeBar label="DAO supervisors" pct={DAO_SUPERVISOR_SHARE} tone="accent" />
           <FeeBar label="$PALM revshare" pct={REVSHARE_SHARE} tone="muted" />
         </div>
-        {!isConnected && <p className="mt-3 text-[13px] text-[var(--muted)]">Connect a wallet to list, buy, or manage escrow.</p>}
+        {!isConnected && <p className="mt-3 text-[13px] text-[var(--muted)]">Log in to list, buy, or manage escrow.</p>}
       </Card>
 
       {flash && (
@@ -178,7 +178,7 @@ export default function MarketplaceView({ credit = null }) {
       {tab === "mine" && (
         <Section title="Your listings">
           {!isConnected ? (
-            <Card className="p-5 text-[13px] text-[var(--muted)]">Connect a wallet to see your listings.</Card>
+            <Card className="p-5 text-[13px] text-[var(--muted)]">Log in to see your listings.</Card>
           ) : listings.length === 0 ? (
             <Card className="p-5 text-[13px] text-[var(--muted)]">
               Nothing listed yet.{" "}
@@ -246,7 +246,7 @@ export default function MarketplaceView({ credit = null }) {
                 <button type="submit" className="h-9 rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] text-[var(--bg)]">
                   List for sale
                 </button>
-                {!isConnected && <span className="self-center text-[12px] text-[var(--muted)]">Connect wallet first</span>}
+                {!isConnected && <span className="self-center text-[12px] text-[var(--muted)]">Log in first</span>}
               </div>
             </form>
           </Card>
@@ -256,7 +256,7 @@ export default function MarketplaceView({ credit = null }) {
       {tab === "escrow" && (
         <Section title="Your escrow · platform-held $PALM">
           {!isConnected ? (
-            <Card className="p-5 text-[13px] text-[var(--muted)]">Connect a wallet to see escrow you are in.</Card>
+            <Card className="p-5 text-[13px] text-[var(--muted)]">Log in to see escrow you are in.</Card>
           ) : escrow.length === 0 ? (
             <Card className="p-5 text-[13px] text-[var(--muted)]">No escrow yet. Buy a listing to lock $PALM under DAO watch.</Card>
           ) : (

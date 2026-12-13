@@ -1,20 +1,20 @@
 import { useEffect } from "react";
-import { useAccount } from "wagmi";
 import { useAppState } from "../AppState.jsx";
+import { useIdentity } from "../Identity.jsx";
 import { shortenAddress } from "../web3/config.js";
 
 export default function WalletSync() {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, mode } = useIdentity();
   const { signIn, signOut, session } = useAppState();
 
   useEffect(() => {
     if (isConnected && address) {
       if (session?.address !== address) {
-        signIn({ name: shortenAddress(address), source: "wallet", address });
+        signIn({ name: shortenAddress(address), source: mode === "key" ? "key" : "wallet", address });
       }
       return;
     }
-    if (session?.source === "wallet") {
+    if (session?.source === "wallet" || session?.source === "key") {
       signOut();
     }
   }, [address, isConnected, session, signIn, signOut]);

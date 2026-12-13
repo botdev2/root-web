@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../Identity.jsx";
 import { Icon } from "./Icons.jsx";
 import { useAppState } from "../AppState.jsx";
 import { PanelGrip, useLayout, Zone } from "../layout.jsx";
@@ -35,8 +34,7 @@ export default function Composer({
   tradesOn = false,
 }) {
   const { mode, setMode } = useAppState();
-  const { isConnected } = useAccount();
-  const { open } = useAppKit();
+  const { isConnected, openLogin } = useIdentity();
   const { editing } = useLayout();
   const fileRef = useRef(null);
   const boxRef = useRef(null);
@@ -173,7 +171,7 @@ export default function Composer({
   }, [draft]);
   const submit = () => {
     if (!isConnected) {
-      open({ view: "Connect" });
+      openLogin();
       return;
     }
     if (!sending) onSend();
@@ -259,7 +257,7 @@ export default function Composer({
                   : mode === "plan"
                     ? "Describe what to plan…"
                     : "Type a message here..."
-              : "Connect a wallet to use Hamrin 1.0"
+              : "Log in to use Hamrin 1.0"
           }
           className="min-h-[26px] w-full resize-none bg-transparent text-[16px] outline-none placeholder:text-[var(--faint)] md:text-[14px]"
         />

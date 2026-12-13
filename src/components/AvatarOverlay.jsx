@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../Identity.jsx";
 import portrait from "../assets/avatar.png";
 import { sendTurn, watchAvatar } from "../glmChat.js";
 import { parseGuide } from "../avatarGuide.js";
@@ -126,8 +125,7 @@ export default function AvatarOverlay({
   onGuide,
   hidden = false,
 }) {
-  const { open: openWallet } = useAppKit();
-  const { address, isConnected } = useAccount();
+  const { address, isConnected, openLogin } = useIdentity();
   const ready = !!(isConnected && address && signedIn);
   const [talking, setTalking] = useState(true);
   const [draft, setDraft] = useState("");
@@ -198,15 +196,15 @@ export default function AvatarOverlay({
     const said = String(text || "").trim();
     if (!said || busyRef.current) return;
     if (!isConnected || !address) {
-      remember([...linesRef.current, { role: "assistant", text: "Connect a wallet and I can talk." }]);
+      remember([...linesRef.current, { role: "assistant", text: "Log in and I can talk." }]);
       if (onConnect) onConnect();
-      else openWallet({ view: "Connect" });
+      else openLogin();
       return;
     }
     if (!signedIn) {
       remember([...linesRef.current, { role: "assistant", text: "Approve the wallet signature and I'm in." }]);
       if (onConnect) onConnect();
-      else openWallet({ view: "Connect" });
+      else openLogin();
       return;
     }
     if (credit && Number.isFinite(credit.remaining) && credit.remaining <= 0) {
@@ -382,7 +380,7 @@ export default function AvatarOverlay({
                   typedAt.current = Date.now();
                   setDraft(event.target.value);
                 }}
-                placeholder={ready ? "Talk to Miles" : "Connect a wallet to talk"}
+                placeholder={ready ? "Talk to Miles" : "Log in to talk"}
                 className="h-10 w-full bg-transparent px-2 text-[13px] outline-none"
               />
             </form>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { useAppState } from "../../AppState.jsx";
 import { claimQuest, formatCredits, readQuests } from "../../glmChat.js";
 import { Card, Page, Skeleton } from "../ui.jsx";
@@ -215,7 +215,7 @@ function Head({ title, right }) {
 }
 
 export default function QuestsView({ token = "", onRefresh }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = useIdentity();
   const { notice } = useAppState();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");

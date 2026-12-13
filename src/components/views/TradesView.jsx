@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount, useWalletClient } from "wagmi";
+import { useWalletClient } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { formatUsd } from "../../market.js";
 import { canFire, makeOrder, notionalUsd, parseAmount, spentToday, suggestTrigger } from "../../trades.js";
 import { executeLimit, previewSwap, txUrl } from "../../uniswap.js";
@@ -45,8 +45,7 @@ export default function TradesView({
   updatedAt = 0,
   error = "",
 }) {
-  const { isConnected, address } = useAccount();
-  const { open } = useAppKit();
+  const { isConnected, address, openLogin } = useIdentity();
   const { data: walletClient } = useWalletClient();
   const palm = quotes.find((item) => item.symbol === "PALM");
   const eth = quotes.find((item) => item.symbol === "ETH");
@@ -111,7 +110,7 @@ export default function TradesView({
   const arm = () => {
     setFormError("");
     if (!isConnected) {
-      open({ view: "Connect" });
+      openLogin();
       return;
     }
     if (guards.halt) {
@@ -174,7 +173,7 @@ export default function TradesView({
 
   const signHit = async (order) => {
     if (!isConnected || !address) {
-      open({ view: "Connect" });
+      openLogin();
       return;
     }
     const check = canFire(book, { ...order, status: "triggered" }, palm?.price, eth?.price);

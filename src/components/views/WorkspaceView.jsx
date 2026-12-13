@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { pingPresence } from "../../glmChat.js";
 import { opsFetch, readWorkspace, removeWorkspaceMember, saveWorkspaceMember } from "../../opsApi.js";
 import { shortenAddress } from "../../web3/config.js";
@@ -162,7 +162,7 @@ function Tick({ on }) {
 }
 
 export default function WorkspaceView({ token = "", repos = [], onSignIn }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = useIdentity();
   const [org, setOrg] = useState(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState("overview");

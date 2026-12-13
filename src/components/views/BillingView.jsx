@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { formatCredits, PALM_PER_CREDIT } from "../../glmChat.js";
 import { opsFetch } from "../../opsApi.js";
 import { readCache, sameData, writeCache } from "../../opsCache.js";
@@ -38,7 +38,7 @@ function planLine(plan) {
 }
 
 export default function BillingView({ credit, token = "", onRefresh, onClaimGift, claimingGift = false }) {
-  const { address, isConnected } = useAccount();
+  const { address, isConnected } = useIdentity();
   const [now, setNow] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
   const [plan, setPlan] = useState(() => readCache(address, "billing"));

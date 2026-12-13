@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import {
   formatPct,
   formatUsd,
@@ -50,7 +50,7 @@ export default function MarketsView({
   onAsk,
   onOpenTrades,
 }) {
-  const { isConnected } = useAccount();
+  const { isConnected } = useIdentity();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("watch");
   const [watch, setWatch] = useState(readWatchlist);

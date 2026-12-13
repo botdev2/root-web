@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount } from "wagmi";
+import { useIdentity } from "../../Identity.jsx";
 import { AUTOMATION_TEMPLATES } from "../../mock.js";
 import { useAppState } from "../../AppState.jsx";
 import { Page, Card, Section, Ghost, Primary, Field } from "../ui.jsx";
@@ -10,8 +9,7 @@ const SCHEDULES = ["Manual", "Hourly", "Daily", "Weekly"];
 
 export default function AutomationsView({ hubProjects = [], activeProjectId = "", onRun }) {
   const { automations, runs, upsertAutomation, toggleAutomation, deleteAutomation, model, notice } = useAppState();
-  const { isConnected } = useAccount();
-  const { open } = useAppKit();
+  const { isConnected, openLogin } = useIdentity();
   const [screen, setScreen] = useState("list");
   const [draft, setDraft] = useState(null);
   const [editorTab, setEditorTab] = useState("settings");
@@ -43,8 +41,8 @@ export default function AutomationsView({ hubProjects = [], activeProjectId = ""
 
   const run = async (item) => {
     if (!isConnected) {
-      notice("Connect a wallet to use Hamrin 1.0.");
-      open({ view: "Connect" });
+      notice("Log in to use Hamrin 1.0.");
+      openLogin();
       return;
     }
     if (!onRun || runningId) return;
@@ -154,7 +152,7 @@ export default function AutomationsView({ hubProjects = [], activeProjectId = ""
             </div>
             <div>
               <div className="mb-1.5 text-[11px] text-[var(--faint)]">Model</div>
-              <div className="text-[14px]">{isConnected ? "Hamrin 1.0" : "Connect a wallet"}</div>
+              <div className="text-[14px]">{isConnected ? "Hamrin 1.0" : "Log in"}</div>
             </div>
             <label className="block">
               <div className="mb-1.5 text-[11px] text-[var(--faint)]">Agent instructions</div>

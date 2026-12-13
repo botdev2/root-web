@@ -258,7 +258,7 @@ export function fundEscrow(store, listingId, buyer) {
   const listing = (store.listings || []).find((item) => item.id === listingId);
   if (!listing) return { store, error: "Listing not found." };
   if (listing.status !== "open") return { store, error: "Listing is not open." };
-  if (!me) return { store, error: "Connect a wallet to fund escrow." };
+  if (!me) return { store, error: "Log in to fund escrow." };
   if (walletOf(listing.seller) === me) return { store, error: "You cannot buy your own listing." };
   const split = feeSplit(listing.price);
   const order = {

@@ -1,14 +1,11 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { useAppKit } from "@reown/appkit/react";
-import { useAccount, useSignMessage } from "wagmi";
+import { useIdentity } from "../Identity.jsx";
 import { desktopSeedFiles, projectFolderName } from "../projectSeed.js";
 import { acceptOpsSession, opsFetch, readOpsSession, signOpsSession } from "../opsApi.js";
 
 export default function AddProjectMenu({ open, token, onToken, onCreate, onTemplates, onClose }) {
-  const { address, isConnected } = useAccount();
-  const { open: openWallet } = useAppKit();
-  const { signMessageAsync } = useSignMessage();
+  const { address, isConnected, signMessageAsync, openLogin } = useIdentity();
   const [name, setName] = useState("my-project");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
@@ -29,7 +26,7 @@ export default function AddProjectMenu({ open, token, onToken, onCreate, onTempl
 
   const signIn = async () => {
     if (!isConnected || !address) {
-      openWallet({ view: "Connect" });
+      openLogin();
       return;
     }
     setBusy(true);
@@ -143,7 +140,7 @@ export default function AddProjectMenu({ open, token, onToken, onCreate, onTempl
             />
             {!token && !step && (
               <button type="button" onClick={signIn} disabled={busy} className="mb-3 text-[13px] underline">
-                {busy ? "Waiting…" : isConnected ? "Sign in to Ops" : "Connect a wallet"}
+                {busy ? "Waiting…" : isConnected ? "Sign in to Ops" : "Log in"}
               </button>
             )}
             {step && (

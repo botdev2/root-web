@@ -61,7 +61,7 @@ export default function Sidebar({
   onCreateProject,
   avatarOn = false,
   onAvatar,
-  busy = null,
+  activeChats = {},
   onDeleteChat,
   onDeleteAllChats,
   onDeleteProject,
@@ -221,7 +221,7 @@ export default function Sidebar({
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className="title-fade min-w-0 flex-1 truncate text-[13px]">{session.title}</span>
-                      {busy?.sessionId === session.id && <LiveDot />}
+                      {activeChats[session.id] && <LiveDot />}
                       <span className="shrink-0 text-[10px] text-[var(--faint)]">{shortWhen(session.updatedAt)}</span>
                     </span>
                     <span className="block truncate text-[11px] text-[var(--faint)]">
@@ -276,7 +276,7 @@ export default function Sidebar({
           {projects.map((project) => {
             const active = project.id === projectId;
             const count = sessionsFor(project.id).length;
-            const pending = busy?.projectId === project.id;
+            const pending = Object.values(activeChats).some((row) => row?.projectId === project.id);
             return (
               <div key={project.id} data-project={project.label} className={`mb-0.5 flex h-10 w-full items-center rounded-[10px] pr-1 ${active ? "bg-[var(--sidebar-sel)]" : ""}`}>
                 <button

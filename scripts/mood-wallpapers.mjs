@@ -167,7 +167,7 @@ const scenes = {
     <circle cx="1200" cy="300" r="200" fill="#9AD4F0" opacity="0.5"/>
     <circle cx="800" cy="640" r="240" fill="#F8C8A0" opacity="0.35"/>
   `),
-  "mood-ink": svg(`
+  "mood-ink-wash": svg(`
     <rect width="1600" height="900" fill="#E7E4DC"/>
     <path d="M0 700 C300 520 480 820 760 640 C1040 460 1200 760 1600 560 L1600 900 L0 900 Z" fill="#1A1C1E" opacity="0.85"/>
     <path d="M180 640 C260 420 300 500 340 680" fill="#2A2C2E" opacity="0.7"/>
@@ -203,7 +203,7 @@ const scenes = {
     <rect y="700" width="1600" height="8" fill="#2EE0D0" opacity="0.35"/>
     <rect y="720" width="1600" height="6" fill="#FF3D8A" opacity="0.28"/>
   `),
-  "mood-glass": svg(`
+  "mood-stained-glass": svg(`
     <rect width="1600" height="900" fill="#0C1020"/>
     ${[
       ["400,40 760,40 900,420 260,420", "#C04060"],
@@ -213,7 +213,7 @@ const scenes = {
       ["120,860 760,860 640,900 200,900", "#6A3A8A"],
     ].map(([points, fill]) => `<polygon points="${points}" fill="${fill}" opacity="0.82" stroke="#F4F0E8" stroke-width="6"/>`).join("")}
   `),
-  "mood-globe": svg(`
+  "mood-snow-globe": svg(`
     <defs>
       <radialGradient id="g" cx="50%" cy="45%" r="55%">
         <stop offset="0" stop-color="#F7FBFD"/>

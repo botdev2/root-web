@@ -118,6 +118,9 @@ import MarketsView from "./components/views/MarketsView.jsx";
 import TradesView, { TradesIntro } from "./components/views/TradesView.jsx";
 import MarketTape from "./components/MarketTape.jsx";
 import SignupOverlay from "./components/SignupOverlay.jsx";
+import InviteGate from "./components/InviteGate.jsx";
+import { hasInviteAccess, inviteCodeFromLocation, rememberInviteCode } from "./referrals.js";
+import { consumeShowInviteFlag, installRootDevConsole, onShowInviteEvent } from "./devConsole.js";
 import WalletSync from "./components/WalletSync.jsx";
 import DayTasksToggle from "./components/DayTasksToggle.jsx";
 import Tour from "./components/Tour.jsx";
@@ -164,6 +167,7 @@ export default function App() {
   const [wallpaperId, setWallpaperId] = useState(readSavedWallpaper);
   const [view, setView] = useState(() => {
     try {
+      if (inviteCodeFromLocation()) return "account";
       const id = new URLSearchParams(window.location.search).get("view") || "home";
       if (id === "crawler") return "home";
       if (id === "plugins" || id === "marketplace") return "workspace";
@@ -191,7 +195,7 @@ export default function App() {
   const notesSynced = useRef("");
   const milesTried = useRef(new Set());
   const milesDrainOn = useRef(false);
-  const projectHold = useRef(new Set());
+  const composeEpoch = useRef(0);
   const milesPending = useRef([]);
   const milesStop = useRef(false);
   const milesQueueRef = useRef(async () => {});
@@ -216,8 +220,7 @@ export default function App() {
   const [settingsTab, setSettingsTab] = useState("appearance");
   const [attachments, setAttachments] = useState([]);
   const [unlockOpen, setUnlockOpen] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [busy, setBusy] = useState(null);
+  const [activeChats, setActiveChats] = useState({});
   const [cloudSessions, setCloudSessions] = useState([]);
   const [convoMax, setConvoMax] = useState(10);
   const [opsToken, setOpsToken] = useState("");
@@ -225,6 +228,9 @@ export default function App() {
   const [opsProjectId, setOpsProjectId] = useState("");
   const [usagePercent, setUsagePercent] = useState(0);
   const [credit, setCredit] = useState(null);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const inviteWait = useRef(null);
+  const inviteMutedUntil = useRef(0);
   const [userStats, setUserStats] = useState(null);
   const { address, isConnected } = useAccount();
   const { signMessageAsync } = useSignMessage();
@@ -973,6 +979,7 @@ export default function App() {
   };
 
   const startNewChat = () => {
+    composeEpoch.current += 1;
     setView("home");
     setSessionId(null);
     setSessionTitle("New Agent");
@@ -980,6 +987,31 @@ export default function App() {
     setAttachments([]);
     setUsagePercent(0);
     setNavOpen(false);
+  };
+
+  const markChatRunning = (id, projectId = "") => {
+    if (!id) return;
+    setActiveChats((prev) => ({ ...prev, [id]: { projectId: projectId || "" } }));
+  };
+  const clearChatRunning = (id) => {
+    if (!id) return;
+    setActiveChats((prev) => {
+      if (!prev[id]) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  };
+  const moveChatRunning = (from, to) => {
+    if (!from || !to || from === to) return;
+    setActiveChats((prev) => {
+      const row = prev[from];
+      if (!row) return prev;
+      const next = { ...prev };
+      delete next[from];
+      next[to] = row;
+      return next;
+    });
   };
 
   const openSession = async (id, title, nextView = "chat") => {
@@ -1036,6 +1068,32 @@ export default function App() {
     [local, sessionId, files, activeProject?.id, activeProject?.label, sessionTitle, mode, lastCommit],
   );
 
+  useEffect(() => {
+    const code = inviteCodeFromLocation();
+    if (!code) return;
+    rememberInviteCode(code);
+    notice?.("Referral saved. You can look around. Root asks for it when you run something.");
+  }, []);
+
+  useEffect(() => {
+    const open = () => setInviteOpen(true);
+    installRootDevConsole({ openInviteGate: open });
+    if (consumeShowInviteFlag()) open();
+    return onShowInviteEvent(open);
+  }, []);
+
+  const ensureInvite = async ({ quiet = false } = {}) => {
+    if (!address) return false;
+    if (await hasInviteAccess(address, credit)) return true;
+    if (quiet && Date.now() < inviteMutedUntil.current) return false;
+    const opened = await new Promise((resolve) => {
+      inviteWait.current = resolve;
+      setInviteOpen(true);
+    });
+    if (!opened && quiet) inviteMutedUntil.current = Date.now() + 10 * 60 * 1000;
+    return opened;
+  };
+
   const send = async (text = draft) => {
     const value = text.trim();
     if (!value && attachments.length === 0) return;
@@ -1044,7 +1102,7 @@ export default function App() {
       open({ view: "Connect" });
       return;
     }
-    if (sending) return;
+    if (!(await ensureInvite())) return;
     if (isArchived(sessionId)) {
       notice("This chat is archived and no longer accepts messages. Start a new chat.");
       return;
@@ -1055,19 +1113,56 @@ export default function App() {
         : "Hamrin credits for this 14-day window are used up. They reset on " + String(credit.resetsAt || "").slice(0, 10) + ".");
       return;
     }
-    const known = /^[a-f0-9]{24}$/.test(sessionId || "");
-    const id = known ? sessionId : "pending-" + Date.now();
+    const epochAtSend = composeEpoch.current;
+    let known = /^[a-f0-9]{24}$/.test(sessionId || "");
     const desk = view === "trades";
-    const writing = !desk && mode === "agent" && activeProject?.id;
-    if (writing && projectHold.current.has(activeProject.id)) {
-      notice((activeProject.label || "That project") + " already has a task running.");
-      return;
-    }
     const title = desk ? "Trades" : sessionTitle === "New Agent" && value ? value.slice(0, 42) : sessionTitle;
+    const projectId = activeProject?.id || "project";
+    if (known && activeChats[sessionId]) return;
+    let id = known ? sessionId : "";
+    if (!known) {
+      try {
+        const created = await createConversation(address, { title, projectId });
+        id = created?.conversation?.id || "";
+        if (!/^[a-f0-9]{24}$/.test(id)) throw new Error("The chat could not be opened.");
+        const opened = created.conversation || {};
+        setCloudSessions((prev) => {
+          const dropped = new Set(created.dropped || []);
+          const row = {
+            id,
+            projectId: opened.projectId || projectId,
+            title: opened.title || title,
+            updatedAt: opened.updatedAt || new Date().toISOString(),
+          };
+          const max = created.maxConversations || convoMax;
+          return [row, ...prev.filter((item) => item.id !== id && !dropped.has(item.id))].slice(0, max);
+        });
+        if (created.maxConversations) setConvoMax(created.maxConversations);
+        if (created.dropped?.length) notice("The oldest cloud chat was removed. A wallet keeps " + (created.maxConversations || 10) + ".");
+        if (composeEpoch.current === epochAtSend) {
+          setSessionId(id);
+          setSessionTitle(opened.title || title);
+        }
+        known = true;
+      } catch (error) {
+        notice(error.message || "The chat could not be opened.");
+        return;
+      }
+    } else {
+      setCloudSessions((prev) => {
+        const prior = prev.find((item) => item.id === id);
+        const row = {
+          id,
+          projectId: prior?.projectId || projectId,
+          title: prior?.title || title,
+          updatedAt: new Date().toISOString(),
+        };
+        return [row, ...prev.filter((item) => item.id !== id)].slice(0, convoMax);
+      });
+    }
     const replyId = "glm-" + Date.now();
-    if (writing) projectHold.current.add(activeProject.id);
-    setSending(true);
-    setBusy({ sessionId: id, projectId: activeProject?.id || "" });
+    let runId = id;
+    markChatRunning(id, projectId);
     setLocal((prev) => ({
       ...prev,
       [id]: [
@@ -1084,15 +1179,17 @@ export default function App() {
         },
       ],
     }));
-    setSessionId(id);
-    setSessionTitle(title);
-    setDraft("");
-    setAttachments([]);
-    setView(desk ? "trades" : "chat");
+    if (composeEpoch.current === epochAtSend) {
+      setSessionId(id);
+      setSessionTitle(title);
+      setDraft("");
+      setAttachments([]);
+      setView(desk ? "trades" : "chat");
+    }
     try {
       const outcome = await runAgentTurn({
         address,
-        conversationId: known ? sessionId : "",
+        conversationId: id,
         project: activeProject,
         token: readOpsSession(address),
         mode: desk ? "ask" : mode,
@@ -1155,7 +1252,11 @@ export default function App() {
           elapsedMs: outcome.elapsedMs,
         };
       }
-      setSessionId(cloudId);
+      if (composeEpoch.current === epochAtSend || sessionId === id) setSessionId(cloudId);
+      if (cloudId !== id) {
+        moveChatRunning(id, cloudId);
+        runId = cloudId;
+      }
       if (desk) saveBook((current) => ({ ...current, sessionId: cloudId }));
       trackActivity(address, {
         type: "chat",
@@ -1192,9 +1293,7 @@ export default function App() {
         [id]: (prev[id] || []).map((item) => (item.id === replyId ? { role: "assistant", text: error.message || "Hamrin 1.0 did not answer." } : item)),
       }));
     } finally {
-      if (writing) projectHold.current.delete(activeProject.id);
-      setSending(false);
-      setBusy(null);
+      clearChatRunning(runId);
     }
   };
   sendRef.current = send;
@@ -1211,14 +1310,14 @@ export default function App() {
 
   const runSavedAutomation = async (item, { openChat = false } = {}) => {
     if (!isConnected || !address) throw new Error("Connect a wallet to use Hamrin 1.0.");
+    if (!(await ensureInvite({ quiet: true }))) throw new Error("Root is invite only. A referral or 10,000 $PALM is required.");
     const token = readOpsSession(address);
     if (!token) throw new Error("Sign in with the connected wallet so the changes can be committed.");
     if (runLock.current.has(item.id)) return null;
     const repo = listedProjects.find((row) => row.id === item.project) || activeProject;
-    if (repo?.id && projectHold.current.has(repo.id)) return null;
     runLock.current.add(item.id);
-    if (repo?.id) projectHold.current.add(repo.id);
-    setBusy({ sessionId: item.conversationId || item.id, projectId: repo?.id || "" });
+    const runChatId = item.conversationId || item.id;
+    markChatRunning(runChatId, repo?.id || "");
     const title = item.title || "Automation";
     try {
       const outcome = await runAgentTurn({
@@ -1282,9 +1381,8 @@ export default function App() {
       finishAutomationRun?.(item, { ok: false, detail: error.message || "The run failed.", log: error.message || "The run failed." });
       throw error;
     } finally {
-      if (repo?.id) projectHold.current.delete(repo.id);
+      clearChatRunning(runChatId);
       runLock.current.delete(item.id);
-      setBusy(null);
     }
   };
 
@@ -1334,6 +1432,10 @@ export default function App() {
       notice?.("Hamrin credits are used up, so the team cannot work the notes yet.");
       return;
     }
+    if (!(await ensureInvite())) {
+      notice?.("Root is invite only. A referral or 10,000 $PALM opens it.");
+      return;
+    }
     milesDrainOn.current = true;
     milesStop.current = false;
     setAvatarOn(false);
@@ -1341,16 +1443,10 @@ export default function App() {
     setDayTasksEnabled?.(true);
     setMode?.("agent");
     let failed = null;
-    let skippedLabel = "";
     try {
       for (let index = 0; index < queue.length; index += 1) {
         if (milesStop.current) break;
         const note = queue[index];
-        if (note.projectId && projectHold.current.has(note.projectId)) {
-          skippedLabel = note.projectLabel || "That project";
-          continue;
-        }
-        if (note.projectId) projectHold.current.add(note.projectId);
         milesTried.current.add(note.id);
         const repo = note.projectId
           ? listedProjects.find((row) => row.id === note.projectId) || { id: note.projectId, label: note.projectLabel || "" }
@@ -1366,7 +1462,6 @@ export default function App() {
           });
           if (!named) {
             milesTried.current.delete(note.id);
-            if (note.projectId) projectHold.current.delete(note.projectId);
             setMilesFocus(null);
             milesStop.current = true;
             break;
@@ -1377,7 +1472,6 @@ export default function App() {
             created = await createConversation(address, { title, projectId: repo?.id || note.projectId || "project" });
           } catch (error) {
             milesTried.current.delete(note.id);
-            if (note.projectId) projectHold.current.delete(note.projectId);
             setMilesFocus(null);
             notice?.(error.message || "The chat could not be opened.");
             milesStop.current = true;
@@ -1386,7 +1480,6 @@ export default function App() {
           pendingId = created?.conversation?.id || "";
           if (!/^[a-f0-9]{24}$/.test(pendingId)) {
             milesTried.current.delete(note.id);
-            if (note.projectId) projectHold.current.delete(note.projectId);
             setMilesFocus(null);
             notice?.("The chat could not be opened.");
             milesStop.current = true;
@@ -1420,8 +1513,7 @@ export default function App() {
         setSessionTitle(title);
         setSessionId(pendingId);
         setView("chat");
-        setSending(true);
-        setBusy({ sessionId: pendingId, projectId: repo?.id || "" });
+        markChatRunning(pendingId, repo?.id || note.projectId || "");
         const shown = [note.text, note.plan ? "Plan:\n" + note.plan : ""].filter(Boolean).join("\n\n");
         setLocal((prev) => ({
           ...prev,
@@ -1500,6 +1592,7 @@ export default function App() {
                 };
                 return [row, ...prev.filter((item) => item.id !== id && item.id !== previous)].slice(0, convoMax);
               });
+              moveChatRunning(previous, id);
               setMilesWork((prev) =>
                 prev ? { ...prev, freshChat: false, note: { ...prev.note, conversationId: id, conversationTitle: chatTitle } } : prev,
               );
@@ -1571,12 +1664,9 @@ export default function App() {
           notice?.(error.message || "The " + workerLabel(note.worker).toLowerCase() + " stopped on that note.");
           break;
         } finally {
-          if (note.projectId) projectHold.current.delete(note.projectId);
-          setSending(false);
-          setBusy(null);
+          clearChatRunning(thread.id);
         }
       }
-      if (announce && skippedLabel) notice?.(skippedLabel + " already has a task running. The next one waits.");
     } finally {
       milesDrainOn.current = false;
       if (milesStop.current) notice?.("Stopped. The rest of the notes stay open.");
@@ -1596,18 +1686,8 @@ export default function App() {
     }
     for (const item of list) milesTried.current.delete(item.id);
     if (milesDrainOn.current) {
-      const blocked = list.find((item) => item.projectId && projectHold.current.has(item.projectId));
       milesPending.current.push(...list);
-      notice?.(
-        blocked
-          ? (blocked.projectLabel || "That project") + " already has a task running. This one waits until it finishes."
-          : "A task is already running. This one waits until it finishes.",
-      );
-      return;
-    }
-    const blocked = list.find((item) => item.projectId && projectHold.current.has(item.projectId));
-    if (blocked && list.every((item) => !item.projectId || projectHold.current.has(item.projectId))) {
-      notice?.((blocked.projectLabel || "That project") + " already has a task running.");
+      notice?.("A task is already running. This one waits until it finishes.");
       return;
     }
     milesQueueRef.current(list, { announce: true });
@@ -1656,11 +1736,16 @@ export default function App() {
   const removeChat = async (session) => {
     if (!address || !session?.id) return;
     if (!window.confirm(`Delete “${session.title || "this chat"}”?`)) return;
-    try {
-      await removeConversation(address, session.id);
-    } catch (error) {
-      notice(error.message || "That chat could not be deleted.");
-      return;
+    const cloud = /^[a-f0-9]{24}$/.test(session.id);
+    if (cloud) {
+      try {
+        await removeConversation(address, session.id);
+      } catch (error) {
+        notice(error.message || "That chat could not be deleted.");
+        return;
+      }
+    } else {
+      clearChatRunning(session.id);
     }
     forgetChat(session.id);
     notice("Chat deleted.");
@@ -1872,13 +1957,9 @@ export default function App() {
               onOpsToken={setOpsToken}
               onCreateProject={createOpsProject}
               avatarOn={avatarOn && !milesTasksOn}
-              busy={busy}
+              activeChats={activeChats}
               onAvatar={() => requestAvatar()}
-              onNewChat={() => {
-                setView("home");
-                setSessionId(null);
-                setSessionTitle("New Agent");
-              }}
+              onNewChat={() => startNewChat()}
               onSession={(id, title) => openSession(id, title, title === "Trades" ? "trades" : "chat")}
               onDeleteChat={removeChat}
               onDeleteAllChats={removeAllChats}
@@ -2172,7 +2253,7 @@ export default function App() {
                     <Composer
                     draft={draft}
                     setDraft={setDraft}
-                    sending={sending}
+                    sending={Boolean(sessionId && activeChats[sessionId])}
                     usagePercent={usagePercent}
                     credit={credit}
                     turns={local[sessionId] || []}
@@ -2218,9 +2299,7 @@ export default function App() {
                 address={isConnected ? address : ""}
                 onNew={() => {
                   setNavOpen(false);
-                  setView("home");
-                  setSessionId(null);
-                  setSessionTitle("New Agent");
+                  startNewChat();
                 }}
                 onMenu={() => {
                   setFilesOpen(false);
@@ -2380,7 +2459,7 @@ export default function App() {
             activeProject: activeProject?.label || "",
             repoCap: repoLimit(address),
             credit,
-            sending,
+            sending: Object.keys(activeChats).length > 0,
             lastCommit,
           }}
           controls={{
@@ -2506,6 +2585,17 @@ export default function App() {
       />
       <WalletSync />
       {unlockOpen && <SignupOverlay onClose={() => setUnlockOpen(false)} />}
+      {inviteOpen && (
+        <InviteGate
+          address={address}
+          onDone={(opened) => {
+            setInviteOpen(false);
+            const resolve = inviteWait.current;
+            inviteWait.current = null;
+            resolve?.(!!opened);
+          }}
+        />
+      )}
       {repoDelete && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4" onClick={() => setRepoDelete(null)}>
           <div

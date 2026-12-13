@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+
+    <defs>
+      <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#F4FBFF"/>
+        <stop offset="1" stop-color="#C5DCE8"/>
+      </linearGradient>
+    </defs>
+    <rect width="1600" height="900" fill="url(#g)"/>
+    <polygon points="0,900 280,380 520,900" fill="#E7F3F8"/>
+    <polygon points="360,900 760,240 1120,900" fill="#D5E7F0"/>
+    <polygon points="900,900 1280,320 1600,900" fill="#EEF6FA"/>
+    <polygon points="620,420 760,240 900,420" fill="#F7FBFD"/>
+    <path d="M0 640 C300 600 500 700 800 640 C1100 580 1300 700 1600 620" fill="none" stroke="#7EB0C8" stroke-width="3" opacity="0.6"/>
+  
+</svg>

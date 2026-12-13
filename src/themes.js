@@ -910,6 +910,40 @@ THEMES.push(
   }),
 );
 
+/** Generic scene desks — palette plus a drawn backdrop, not a photograph. */
+const MOOD_THEMES = [
+  { id: "noir", name: "Noir", description: "Venetian blinds and wet night rain", isDark: true, bg: "#0A0A0C", ink: "#E8E6E1", accent: "#C8C8C8", green: "#8A9A88", amber: "#C4B48A" },
+  { id: "stocking", name: "Stocking", description: "Green and red, hung in a row", isDark: true, bg: "#0E2418", ink: "#F4F7F2", accent: "#E23B3B", green: "#1F7A45", amber: "#F2C14E", snow: true },
+  { id: "pulp", name: "Pulp", description: "Yellowed paper and a red sun", isDark: false, bg: "#E7D3A1", ink: "#1A120C", accent: "#E23B2F", amber: "#C47A28" },
+  { id: "abyss", name: "Abyss", description: "Bioluminescence in black water", isDark: true, bg: "#041018", ink: "#D5F4F0", accent: "#3DFFE0", green: "#1AA88A" },
+  { id: "blossom", name: "Blossom", description: "Pink petals on a plum night", isDark: true, bg: "#140810", ink: "#F8E8F0", accent: "#F2A0C0", rose: "#E07098" },
+  { id: "vapor", name: "Vapor", description: "Sunset grid and a low sun", isDark: true, bg: "#140820", ink: "#F4E8FF", accent: "#FF4FD8", green: "#3DFFE8", amber: "#FFE27A" },
+  { id: "brass", name: "Brass", description: "Gears on soot and copper", isDark: true, bg: "#120E0A", ink: "#F3E6C8", accent: "#C9842A", amber: "#E8C27A" },
+  { id: "glacier", name: "Glacier", description: "White peaks and meltwater", isDark: false, bg: "#E7F2F6", ink: "#16303A", accent: "#2A7A9A" },
+  { id: "firefly", name: "Firefly", description: "Gold specks over black leaves", isDark: true, bg: "#07140C", ink: "#E4F2D8", accent: "#C6E05A", green: "#3A8A4A" },
+  { id: "lantern", name: "Lantern", description: "Paper lamps in a dark lane", isDark: true, bg: "#140806", ink: "#F8E6D4", accent: "#FF6A2A", amber: "#FFD2A0" },
+  { id: "chalk", name: "Chalk", description: "White marks on a green board", isDark: true, bg: "#1A2A22", ink: "#E8F0E4", accent: "#E8E4C8", green: "#6A9A72" },
+  { id: "blood-moon", name: "Blood Moon", description: "A red disc over a black ridge", isDark: true, bg: "#1A080C", ink: "#F6E4E6", accent: "#C43A4A", amber: "#E08A4A" },
+  { id: "radio", name: "Radio", description: "Amber needles on a navy dial", isDark: true, bg: "#070C18", ink: "#E6EEF8", accent: "#F0B429", amber: "#F0B429" },
+  { id: "candy", name: "Candy", description: "Soft pink, peach, and blue", isDark: false, bg: "#F7E8F2", ink: "#2A2030", accent: "#E06AA0", green: "#6A9A8A" },
+  { id: "ink-wash", name: "Ink Wash", description: "One black stroke on paper", isDark: false, bg: "#E7E4DC", ink: "#1A1C1E", accent: "#3A3C3E", green: "#5A6A58" },
+  { id: "felt", name: "Felt", description: "Green cloth and a gold ring", isDark: true, bg: "#0C1A12", ink: "#F2F6E8", accent: "#D4B45A", green: "#1F6A40" },
+  { id: "haboob", name: "Haboob", description: "A wall of dust and ochre", isDark: true, bg: "#2A1C12", ink: "#F6E6D0", accent: "#C47A3A", amber: "#E0A060" },
+  { id: "alley", name: "Alley", description: "Pink and cyan on wet asphalt", isDark: true, bg: "#070910", ink: "#F0F2FF", accent: "#FF3D8A", green: "#2EE0D0" },
+  { id: "stained-glass", name: "Stained Glass", description: "Jewel panes in a dark frame", isDark: true, bg: "#0C1020", ink: "#F4F0E8", accent: "#E8C84A", green: "#2A8A6A", rose: "#C04060" },
+  { id: "snow-globe", name: "Snow Globe", description: "A pine, three berries, falling white", isDark: false, bg: "#E8F0F4", ink: "#1A2830", accent: "#C23A3A", green: "#2A6A48", snow: true },
+];
+
+THEMES.push(
+  ...MOOD_THEMES.map((mood) => {
+    const theme = makeTheme(mood);
+    theme.wallpaper = true;
+    theme.wallpaperId = "mood-" + mood.id;
+    if (mood.snow) theme.snow = true;
+    return theme;
+  }),
+);
+
 export const DEFAULT_THEME_ID = "default";
 
 export function findTheme(id) {
@@ -979,6 +1013,14 @@ export const WALLPAPERS = [
     src: `/wallpapers/${id}.jpg`,
     thumb: `/wallpapers/thumb/${id}.jpg`,
     uhd: true,
+  })),
+  ...MOOD_THEMES.map((mood) => ({
+    id: "mood-" + mood.id,
+    name: mood.name,
+    detail: mood.description,
+    src: `/wallpapers/mood-${mood.id}.svg`,
+    thumb: `/wallpapers/mood-${mood.id}.svg`,
+    uhd: false,
   })),
 ];
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+
+    <rect width="1600" height="900" fill="#0C1020"/>
+    <polygon points="400,40 760,40 900,420 260,420" fill="#C04060" opacity="0.82" stroke="#F4F0E8" stroke-width="6"/><polygon points="760,40 1200,40 1340,420 900,420" fill="#2A6A9A" opacity="0.82" stroke="#F4F0E8" stroke-width="6"/><polygon points="260,420 900,420 760,860 120,860" fill="#2A8A6A" opacity="0.82" stroke="#F4F0E8" stroke-width="6"/><polygon points="900,420 1340,420 1480,860 760,860" fill="#E8C84A" opacity="0.82" stroke="#F4F0E8" stroke-width="6"/><polygon points="120,860 760,860 640,900 200,900" fill="#6A3A8A" opacity="0.82" stroke="#F4F0E8" stroke-width="6"/>
+  
+</svg>

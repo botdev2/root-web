@@ -130,6 +130,7 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {themePaged.slice.map((item) => {
                   const selected = item.id === theme.id;
+                  const backdrop = item.wallpaperId ? WALLPAPERS.find((wall) => wall.id === item.wallpaperId) : null;
                   return (
                     <button
                       key={item.id}
@@ -143,10 +144,13 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
                       }`}
                     >
                       <div
-                        className="mb-2.5 h-[52px] overflow-hidden rounded-lg border border-[var(--stroke-soft)]"
-                        style={{ background: item.vars["--shell"] }}
+                        className="mb-2.5 h-[52px] overflow-hidden rounded-lg border border-[var(--stroke-soft)] bg-cover bg-center"
+                        style={{
+                          background: item.vars["--shell"],
+                          backgroundImage: backdrop?.src ? `url('${backdrop.src}')` : undefined,
+                        }}
                       >
-                        <div className="flex h-full">
+                        <div className="flex h-full" style={backdrop ? { opacity: 0.78 } : undefined}>
                           <span className="w-8" style={{ background: item.vars["--sidebar"] }} />
                           <span className="flex flex-1 flex-col">
                             <span className="h-3" style={{ background: item.vars["--top"] }} />

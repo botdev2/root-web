@@ -32,6 +32,14 @@ export function writeMailToken(address, token, mailbox) {
   );
 }
 
+export function clearMailToken(address) {
+  try {
+    sessionStorage.removeItem(tokenKey(address));
+  } catch {
+    /* ignore */
+  }
+}
+
 async function mailFetch(path, { token, method = "GET", body } = {}) {
   const headers = {};
   if (token) headers.Authorization = "Bearer " + token;
@@ -43,7 +51,9 @@ async function mailFetch(path, { token, method = "GET", body } = {}) {
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    throw new Error(data.error || "Mail is not reachable.");
+    const error = new Error(data.error || "Mail is not reachable.");
+    error.status = response.status;
+    throw error;
   }
   return data;
 }

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useIdentity } from "../../Identity.jsx";
 import { Icon } from "../Icons.jsx";
 import {
+  clearMailToken,
   listMail,
   loginMessage,
   mailInfo,
@@ -101,6 +102,20 @@ export default function MailView() {
     setError("");
   }, [address]);
 
+  const loseSession = useCallback(
+    (err) => {
+      if (err?.status !== 401) return false;
+      if (address) clearMailToken(address);
+      setToken("");
+      setRows([]);
+      setMessage(null);
+      setComposing(false);
+      setError("Sign once to open this mailbox.");
+      return true;
+    },
+    [address],
+  );
+
   const refresh = useCallback(async () => {
     if (!token) return;
     const other = folder === "inbox" ? "sent" : "inbox";
@@ -119,7 +134,8 @@ export default function MailView() {
     let stop = false;
     const run = () => {
       refresh().catch((err) => {
-        if (!stop) setError(err.message || "Could not load mail.");
+        if (stop || loseSession(err)) return;
+        setError(err.message || "Could not load mail.");
       });
     };
     run();
@@ -128,7 +144,7 @@ export default function MailView() {
       stop = true;
       window.clearInterval(timer);
     };
-  }, [token, refresh]);
+  }, [token, refresh, loseSession]);
 
   useEffect(() => {
     if (!token || !selectedId || composing) {
@@ -141,12 +157,13 @@ export default function MailView() {
         if (!stop) setMessage(data);
       })
       .catch((err) => {
-        if (!stop) setError(err.message || "Could not open that message.");
+        if (stop || loseSession(err)) return;
+        setError(err.message || "Could not open that message.");
       });
     return () => {
       stop = true;
     };
-  }, [token, selectedId, composing]);
+  }, [token, selectedId, composing, loseSession]);
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -185,7 +202,7 @@ export default function MailView() {
       setSelectedId("");
       setQuery("");
     } catch (err) {
-      setError(err.message || "Could not send.");
+      if (!loseSession(err)) setError(err.message || "Could not send.");
     } finally {
       setBusy("");
     }

@@ -20,5 +20,5 @@ COPY docker-entrypoint.sh /docker-entrypoint.sh
 RUN chmod +x /docker-entrypoint.sh
 COPY --from=webbuild /app/dist /usr/share/nginx/html
 COPY --from=mailbuild /out /opt/root-mail
-EXPOSE 80
+EXPOSE 80 993 587
 ENTRYPOINT ["/docker-entrypoint.sh"]

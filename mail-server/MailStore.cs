@@ -13,6 +13,7 @@ internal sealed class MailIndexEntry
     public DateTimeOffset ReceivedUtc { get; set; }
     public int Size { get; set; }
     public bool Unread { get; set; } = true;
+    public int Uid { get; set; }
     public string BlobName { get; set; } = "";
 }
 
@@ -89,25 +90,128 @@ internal sealed class MailStore
         return crypto.TryReadToken(value, out wallet);
     }
 
-    public void Deliver(string fromWallet, string toMailbox, string subject, string text)
+    public async Task<string> SendAsync(string fromWallet, string toAddress, string subject, string text, CancellationToken cancellationToken)
     {
-        var from = MailAddress.Mailbox(fromWallet);
-        var to = MailAddress.ParseMailbox(toMailbox);
+        var to = MailAddress.ParseDestination(toAddress, out var local);
         if (to == null)
         {
-            throw new InvalidOperationException("Send to a wallet address @" + Domain + ".");
+            throw new InvalidOperationException("Use an email address, or a wallet @" + Domain + ".");
         }
 
+        if ((subject ?? "").IndexOfAny(['\r', '\n']) >= 0)
+        {
+            throw new InvalidOperationException("The subject cannot contain a line break.");
+        }
+
+        if ((text ?? "").Length > 1_000_000)
+        {
+            throw new InvalidOperationException("That message is too long.");
+        }
+
+        var from = MailAddress.Mailbox(fromWallet);
         var message = new MimeMessage();
         message.From.Add(new MailboxAddress("", from));
         message.To.Add(new MailboxAddress("", to));
         message.Subject = subject ?? "";
+        message.Date = DateTimeOffset.UtcNow;
+        message.MessageId = Guid.NewGuid().ToString("N") + "@" + Domain;
         message.Body = new TextPart("plain") { Text = text ?? "" };
+        if (!local)
+        {
+            await OutboundMail.SendAsync(fromWallet, message, cancellationToken).ConfigureAwait(false);
+        }
+
         using var stream = new MemoryStream();
         message.WriteTo(stream);
         var raw = stream.ToArray();
-        SaveIncoming(to, message, raw, "inbox", true);
+        if (local)
+        {
+            SaveIncoming(to, message, raw, "inbox", true);
+        }
+
         SaveIncoming(from, message, raw, "sent", false);
+        return local ? "local" : "smtp";
+    }
+
+    public IReadOnlyList<MailIndexEntry> ImapFolder(string mailbox, string folder)
+    {
+        lock (gate)
+        {
+            var box = Load(Normalize(mailbox));
+            var next = 1;
+            foreach (var item in box.Messages)
+            {
+                if (item.Uid >= next)
+                {
+                    next = item.Uid + 1;
+                }
+            }
+
+            var changed = false;
+            foreach (var item in box.Messages)
+            {
+                if (item.Uid <= 0)
+                {
+                    item.Uid = next++;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                Save(box);
+            }
+
+            return box.Messages
+                .Where(item => string.Equals(item.Folder, folder, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(item => item.Uid)
+                .Select(CloneMail)
+                .ToArray();
+        }
+    }
+
+    public byte[]? ReadRaw(string mailbox, string id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+        {
+            return null;
+        }
+
+        var address = Normalize(mailbox);
+        lock (gate)
+        {
+            var box = Load(address);
+            var entry = box.Messages.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (entry == null || string.IsNullOrWhiteSpace(entry.BlobName))
+            {
+                return null;
+            }
+
+            var blobPath = Path.Combine(MailboxDir(address), "blobs", entry.BlobName);
+            if (!File.Exists(blobPath))
+            {
+                return null;
+            }
+
+            return crypto.Decrypt(File.ReadAllBytes(blobPath));
+        }
+    }
+
+    public void SetUnread(string mailbox, string id, bool unread)
+    {
+        var address = Normalize(mailbox);
+        lock (gate)
+        {
+            var box = Load(address);
+            var entry = box.Messages.FirstOrDefault(item => string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (entry == null || entry.Unread == unread)
+            {
+                return;
+            }
+
+            entry.Unread = unread;
+            Save(box);
+        }
     }
 
     public MailIndexEntry SaveIncoming(string mailbox, MimeMessage message, byte[] raw)
@@ -316,6 +420,22 @@ internal sealed class MailStore
             ReceivedUtc = entry.ReceivedUtc,
             Size = entry.Size,
             Unread = entry.Unread
+        };
+    }
+
+    private static MailIndexEntry CloneMail(MailIndexEntry entry)
+    {
+        return new MailIndexEntry
+        {
+            Id = entry.Id,
+            Folder = entry.Folder,
+            From = entry.From,
+            To = entry.To.ToList(),
+            Subject = entry.Subject,
+            ReceivedUtc = entry.ReceivedUtc,
+            Size = entry.Size,
+            Unread = entry.Unread,
+            Uid = entry.Uid
         };
     }
 }

@@ -48,6 +48,10 @@ async function mailFetch(path, { token, method = "GET", body } = {}) {
   return data;
 }
 
+export function mailInfo() {
+  return mailFetch("/health");
+}
+
 export function openMailSession({ address, signature }) {
   return mailFetch("/v1/session", { method: "POST", body: { address, signature } });
 }

@@ -4,6 +4,7 @@ import { Icon } from "../Icons.jsx";
 import {
   listMail,
   loginMessage,
+  mailInfo,
   mailboxFor,
   openMailSession,
   readMail,
@@ -68,7 +69,26 @@ export default function MailView() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState("");
+  const [client, setClient] = useState(null);
+
+  useEffect(() => {
+    if (!token) {
+      setClient(null);
+      return undefined;
+    }
+    let stop = false;
+    mailInfo()
+      .then((data) => {
+        if (!stop) setClient(data);
+      })
+      .catch(() => {
+        if (!stop) setClient(null);
+      });
+    return () => {
+      stop = true;
+    };
+  }, [token]);
 
   useEffect(() => {
     setToken(address ? readMailToken(address) : "");
@@ -185,13 +205,13 @@ export default function MailView() {
     setQuery("");
   };
 
-  const copyAddress = async () => {
+  const copyText = async (value, kind) => {
     try {
-      await navigator.clipboard.writeText(mailbox);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1200);
+      await navigator.clipboard.writeText(value);
+      setCopied(kind);
+      window.setTimeout(() => setCopied(""), 1200);
     } catch {
-      setCopied(false);
+      setCopied("");
     }
   };
 
@@ -260,16 +280,30 @@ export default function MailView() {
         </nav>
         <button
           type="button"
-          onClick={copyAddress}
+          onClick={() => copyText(mailbox, "address")}
           title={mailbox}
           className="mx-3 mb-3 mt-auto rounded-xl border border-[var(--stroke-soft)] px-3 py-2.5 text-left hover:bg-[var(--hover)]"
         >
           <div className="flex items-center gap-1.5 text-[11px] text-[var(--faint)]">
             <Icon name="lock" size={12} />
-            {copied ? "Copied" : "Encrypted"}
+            {copied === "address" ? "Copied" : "Encrypted"}
           </div>
           <div className="mt-1 truncate text-[12.5px] text-[var(--ink)]">{shortBox(mailbox)}</div>
         </button>
+        {client?.imap ? (
+          <div className="mx-3 mb-3 rounded-xl border border-[var(--stroke-soft)] px-3 py-2.5">
+            <div className="text-[11px] text-[var(--faint)]">Mail client</div>
+            <div className="mt-1 text-[12px] text-[var(--ink)]">{client.host}</div>
+            <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">IMAP {client.imap} · SMTP {client.submit}</div>
+            <button
+              type="button"
+              onClick={() => copyText(token, "password")}
+              className="mt-2 text-[12px] text-[var(--ink)] underline-offset-2 hover:underline"
+            >
+              {copied === "password" ? "Password copied" : "Copy password"}
+            </button>
+          </div>
+        ) : null}
       </aside>
 
       <div className="frost-panel flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-[var(--stroke)]">
@@ -489,20 +523,24 @@ function Compose({ to, subject, text, busy, onTo, onSubject, onText, onSend, onC
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-4 md:px-5">
-        <Field label="To" value={to} onChange={onTo} placeholder="0x…@useroot.sh" />
+        <Field label="To" value={to} onChange={onTo} placeholder="name@gmail.com" />
         <Field label="Subject" value={subject} onChange={onSubject} placeholder="Subject" />
         <label className="flex min-h-0 flex-1 flex-col">
           <span className="mb-1.5 text-[11px] text-[var(--faint)]">Message</span>
           <textarea
             value={text}
             onChange={(event) => onText(event.target.value)}
-            placeholder="Write to another wallet on useroot.sh"
+            placeholder="Write a message"
             className="min-h-[180px] flex-1 resize-none rounded-xl border border-[var(--stroke)] bg-[var(--input)] px-3 py-2.5 text-[14px] leading-relaxed outline-none"
           />
         </label>
       </div>
       <div className="flex items-center justify-between gap-3 border-t border-[var(--stroke-soft)] px-4 py-3 md:px-5">
-        <span className="text-[11.5px] text-[var(--faint)]">Delivers to a wallet @useroot.sh</span>
+        <span className="text-[11.5px] text-[var(--faint)]">
+          {to.includes("@") && !to.toLowerCase().trim().endsWith("@useroot.sh")
+            ? "Sends to that inbox"
+            : "Wallets stay here. Any other address is sent as email."}
+        </span>
         <button
           type="button"
           disabled={Boolean(busy) || !ready}

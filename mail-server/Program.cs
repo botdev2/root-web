@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Security.Cryptography.X509Certificates;
 using SmtpServer;
 
 namespace RootMail;
@@ -8,8 +9,20 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        if (args.Any(arg => string.Equals(arg, "--self-test", StringComparison.OrdinalIgnoreCase)))
+        {
+            return await SelfTest.Run().ConfigureAwait(false);
+        }
+
         var smtpPort = ReadPort(args, "--smtp", 2525);
         var httpPort = ReadPort(args, "--http", 8787);
+        var imapPort = ReadPort(args, "--imap", 0);
+        var submitPort = ReadPort(args, "--submit", 0);
+        var publicHost = Environment.GetEnvironmentVariable("ROOT_MAIL_PUBLIC_HOST");
+        if (string.IsNullOrWhiteSpace(publicHost))
+        {
+            publicHost = "57.129.151.80";
+        }
         var dataRoot = Environment.GetEnvironmentVariable("ROOT_MAIL_DATA");
         if (string.IsNullOrWhiteSpace(dataRoot))
         {
@@ -47,6 +60,23 @@ internal static class Program
         var smtp = new SmtpServer.SmtpServer(options, services);
         using var stop = new CancellationTokenSource();
         var smtpTask = Task.Run(() => smtp.StartAsync(stop.Token), stop.Token);
+        X509Certificate2? certificate = null;
+        if (imapPort > 0 || submitPort > 0)
+        {
+            certificate = MailTls.Load(store.RootPath, publicHost);
+        }
+
+        if (imapPort > 0)
+        {
+            var imap = new ImapServer(store, certificate!, imapPort);
+            _ = Task.Run(() => imap.RunAsync(stop.Token), stop.Token);
+        }
+
+        if (submitPort > 0)
+        {
+            var submit = new SmtpSubmit(store, certificate!, submitPort);
+            _ = Task.Run(() => submit.RunAsync(stop.Token), stop.Token);
+        }
         var smtpReady = await WaitForPortAsync(smtpPort, TimeSpan.FromSeconds(8), smtpTask).ConfigureAwait(false);
         if (!smtpReady)
         {
@@ -91,7 +121,10 @@ internal static class Program
             smtp = "127.0.0.1:" + smtpPort,
             http = "http://127.0.0.1:" + httpPort,
             address = "wallet@" + MailStore.Domain,
-            encrypted = true
+            encrypted = true,
+            imap = imapPort,
+            submit = submitPort,
+            host = publicHost
         }));
         app.MapPost("/v1/session", (SessionBody body) =>
         {
@@ -156,17 +189,11 @@ internal static class Program
                 return Results.BadRequest(new { error = ex.Message });
             }
         });
-        app.MapPost("/v1/send", (SendBody body, HttpRequest request) =>
+        app.MapPost("/v1/send", async (SendBody body, HttpRequest request) =>
         {
             if (!store.TryAuthorize(request.Headers.Authorization.ToString(), out var wallet))
             {
                 return Results.Json(new { error = "Open the mailbox with your wallet first." }, statusCode: StatusCodes.Status401Unauthorized);
-            }
-
-            var to = MailAddress.ParseMailbox(body.To);
-            if (to == null)
-            {
-                return Results.BadRequest(new { error = "Send to a wallet address @" + MailStore.Domain + "." });
             }
 
             if (string.IsNullOrWhiteSpace(body.Text) && string.IsNullOrWhiteSpace(body.Subject))
@@ -176,8 +203,8 @@ internal static class Program
 
             try
             {
-                store.Deliver(wallet, to, body.Subject ?? "", body.Text ?? "");
-                return Results.Json(new { ok = true, to });
+                var via = await store.SendAsync(wallet, body.To ?? "", body.Subject ?? "", body.Text ?? "", request.HttpContext.RequestAborted).ConfigureAwait(false);
+                return Results.Json(new { ok = true, to = body.To, via });
             }
             catch (Exception ex)
             {
@@ -207,6 +234,16 @@ internal static class Program
         Console.WriteLine("Root mail is up");
         Console.WriteLine("  SMTP   127.0.0.1:" + smtpPort + "   (" + MailStore.Domain + ")");
         Console.WriteLine("  HTTP   http://127.0.0.1:" + httpPort + "/health");
+        if (imapPort > 0)
+        {
+            Console.WriteLine("  IMAP   " + publicHost + ":" + imapPort);
+        }
+
+        if (submitPort > 0)
+        {
+            Console.WriteLine("  Submit " + publicHost + ":" + submitPort);
+        }
+
         Console.WriteLine("  Address  wallet@" + MailStore.Domain);
         Console.WriteLine("  Store  " + store.RootPath);
         if (store.CreatedNewKey)

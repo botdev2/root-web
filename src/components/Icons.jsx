@@ -333,6 +333,13 @@ export function Icon({ name, size = 16, className = "" }) {
           <path d="M9.5 19.5v-6h5v6" />
         </svg>
       );
+    case "mail":
+      return (
+        <svg {...props}>
+          <rect x="3.5" y="5.5" width="17" height="13" rx="1.5" />
+          <path d="m4 7 8 6 8-6" />
+        </svg>
+      );
     case "gear":
       return (
         <svg {...props}>

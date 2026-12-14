@@ -101,6 +101,7 @@ import AchievementToasts from "./components/AchievementToasts.jsx";
 import AutomationsView from "./components/views/AutomationsView.jsx";
 import ReasoningView from "./components/views/ReasoningView.jsx";
 import OpsView from "./components/views/OpsView.jsx";
+import MailView from "./components/views/MailView.jsx";
 import NotesView from "./components/views/NotesView.jsx";
 import AccountView from "./components/views/AccountView.jsx";
 import TelemetryView from "./components/views/TelemetryView.jsx";
@@ -2128,6 +2129,7 @@ export default function App() {
                 )}
                 {view === "reasoning" && <ReasoningView />}
                 {view === "ops" && <OpsView token={opsToken} onToken={setOpsToken} />}
+                {view === "mail" && <MailView />}
                 {view === "notes" && (
                   <NotesView
                     hubProjects={listedProjects}

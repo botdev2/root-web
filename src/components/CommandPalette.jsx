@@ -11,6 +11,7 @@ const HITS = [
   { id: "templates", label: "Create from Template", hint: "Scaffold a project" },
   { id: "quests", label: "Achievements", hint: "Daily challenges, achievements, and credits you can earn" },
   { id: "ops", label: "Ops", hint: "PALM Ops console" },
+  { id: "mail", label: "Mail", hint: "Your wallet address @useroot.sh" },
   { id: "markets", label: "Markets", hint: "Live PALM and crypto prices" },
   { id: "market-mode", label: "PALM Market Mode", hint: "Trading-desk theme, tape, and quotes" },
   { id: "workspace", label: "Workspace", hint: "Invite wallets onto your repositories" },

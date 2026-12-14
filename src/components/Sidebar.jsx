@@ -9,6 +9,7 @@ const NAV = [
   { id: "markets", label: "Markets", icon: "chart" },
   { id: "quests", label: "Achievements", icon: "trophy" },
   { id: "ops", label: "Ops", icon: "server" },
+  { id: "mail", label: "Mail", icon: "mail" },
   { id: "workspace", label: "Workspace", icon: "user" },
 ];
 

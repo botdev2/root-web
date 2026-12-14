@@ -12,7 +12,7 @@ const HEADERS = {
   automations: { title: "Automations", subtitle: "Scheduled helpers for this project" },
   reasoning: { title: "Reasoning", subtitle: "Intake to Output — click a node" },
   ops: { title: "PALM Ops", subtitle: "Hosting, domains, and Ops Hub" },
-  mail: { title: "Mail", subtitle: "Your wallet address @useroot.sh" },
+  mail: { title: "Mail", subtitle: "Encrypted mailbox" },
   workspace: { title: "Workspace", subtitle: "Organization, roles, and repository access" },
   markets: { title: "Markets", subtitle: "PALM vs majors" },
   trades: { title: "Trades", subtitle: "Hamrin on the tape · local PALM/ETH limits" },

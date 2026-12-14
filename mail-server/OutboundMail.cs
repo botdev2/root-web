@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Sockets;
 using DnsClient;
 using MailKit;
@@ -10,6 +11,11 @@ namespace RootMail;
 internal static class OutboundMail
 {
     public static string? SinkDirectory { get; set; }
+
+    private static string Ehlo =>
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ROOT_MAIL_EHLO"))
+            ? "vps-5b3f7518.vps.ovh.net"
+            : Environment.GetEnvironmentVariable("ROOT_MAIL_EHLO")!;
 
     private static readonly LookupClient Dns = new(new LookupClientOptions
     {
@@ -46,10 +52,22 @@ internal static class OutboundMail
         {
             try
             {
+                var ip = await Ipv4Async(host, cancellationToken).ConfigureAwait(false);
+                var socket = new Socket(ip.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                try
+                {
+                    await socket.ConnectAsync(ip, 25, cancellationToken).ConfigureAwait(false);
+                }
+                catch
+                {
+                    socket.Dispose();
+                    throw;
+                }
+
                 using var client = new SmtpClient();
                 client.Timeout = 25000;
-                client.LocalDomain = MailAddress.Domain;
-                await client.ConnectAsync(host, 25, SecureSocketOptions.StartTlsWhenAvailable, cancellationToken).ConfigureAwait(false);
+                client.LocalDomain = Ehlo;
+                await client.ConnectAsync(socket, host, 25, SecureSocketOptions.StartTlsWhenAvailable, cancellationToken).ConfigureAwait(false);
                 await client.SendAsync(message, cancellationToken).ConfigureAwait(false);
                 await client.DisconnectAsync(true, cancellationToken).ConfigureAwait(false);
                 Console.WriteLine("outbound  " + domain + "  via  " + host);
@@ -109,6 +127,18 @@ internal static class OutboundMail
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
         return hosts.Length == 0 ? new[] { domain } : hosts;
+    }
+
+    private static async Task<IPAddress> Ipv4Async(string host, CancellationToken cancellationToken)
+    {
+        var addresses = await System.Net.Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+        var ip = addresses.FirstOrDefault(item => item.AddressFamily == AddressFamily.InterNetwork);
+        if (ip == null)
+        {
+            throw new InvalidOperationException(host + " has no IPv4 address.");
+        }
+
+        return ip;
     }
 
     private static string OneLine(string value)

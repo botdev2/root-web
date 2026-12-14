@@ -1,36 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-
-    <rect width="1600" height="900" fill="#140806"/>
-    <g transform="translate(140 80)">
-        <line y2="40" stroke="#E8C27A" stroke-width="2"/>
-        <ellipse cx="0" cy="90" rx="36" ry="48" fill="#FF6A2A" opacity="0.9"/>
-        <ellipse cx="0" cy="90" rx="18" ry="28" fill="#FFD2A0" opacity="0.7"/>
-      </g><g transform="translate(350 120)">
-        <line y2="40" stroke="#E8C27A" stroke-width="2"/>
-        <ellipse cx="0" cy="90" rx="36" ry="48" fill="#FF6A2A" opacity="0.9"/>
-        <ellipse cx="0" cy="90" rx="18" ry="28" fill="#FFD2A0" opacity="0.7"/>
-      </g><g transform="translate(560 160)">
-        <line y2="40" stroke="#E8C27A" stroke-width="2"/>
-        <ellipse cx="0" cy="90" rx="36" ry="48" fill="#FF6A2A" opacity="0.9"/>
-        <ellipse cx="0" cy="90" rx="18" ry="28" fill="#FFD2A0" opacity="0.7"/>
-      </g><g transform="translate(770 80)">
-        <line y2="40" stroke="#E8C27A" stroke-width="2"/>
-        <ellipse cx="0" cy="90" rx="36" ry="48" fill="#FF6A2A" opacity="0.9"/>
-        <ellipse cx="0" cy="90" rx="18" ry="28" fill="#FFD2A0" opacity="0.7"/>
-      </g><g transform="translate(980 120)">
-        <line y2="40" stroke="#E8C27A" stroke-width="2"/>
-        <ellipse cx="0" cy="90" rx="36" ry="48" fill="#FF6A2A" opacity="0.9"/>
-        <ellipse cx="0" cy="90" rx="18" ry="28" fill="#FFD2A0" opacity="0.7"/>
-      </g><g transform="translate(1190 160)">
-        <line y2="40" stroke="#E8C27A" stroke-width="2"/>
-        <ellipse cx="0" cy="90" rx="36" ry="48" fill="#FF6A2A" opacity="0.9"/>
-        <ellipse cx="0" cy="90" rx="18" ry="28" fill="#FFD2A0" opacity="0.7"/>
-      </g><g transform="translate(1400 80)">
-        <line y2="40" stroke="#E8C27A" stroke-width="2"/>
-        <ellipse cx="0" cy="90" rx="36" ry="48" fill="#FF6A2A" opacity="0.9"/>
-        <ellipse cx="0" cy="90" rx="18" ry="28" fill="#FFD2A0" opacity="0.7"/>
-      </g>
-    <rect y="760" width="1600" height="140" fill="#0A0403"/>
-  
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.000" stop-color="#140806"/>
+      <stop offset="0.500" stop-color="#8A2E12"/>
+      <stop offset="1.000" stop-color="#FF6A2A"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#g)"/>
 </svg>

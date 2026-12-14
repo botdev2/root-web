@@ -910,7 +910,7 @@ THEMES.push(
   }),
 );
 
-/** Generic scene desks — palette plus a drawn backdrop, not a photograph. */
+/** Palette desks. The backdrop is a gradient of the same colors. */
 const MOOD_THEMES = [
   { id: "noir", name: "Noir", description: "Venetian blinds and wet night rain", isDark: true, bg: "#0A0A0C", ink: "#E8E6E1", accent: "#C8C8C8", green: "#8A9A88", amber: "#C4B48A" },
   { id: "stocking", name: "Stocking", description: "Green and red, hung in a row", isDark: true, bg: "#0E2418", ink: "#F4F7F2", accent: "#E23B3B", green: "#1F7A45", amber: "#F2C14E", snow: true },
@@ -1018,8 +1018,8 @@ export const WALLPAPERS = [
     id: "mood-" + mood.id,
     name: mood.name,
     detail: mood.description,
-    src: `/wallpapers/mood-${mood.id}.svg`,
-    thumb: `/wallpapers/mood-${mood.id}.svg`,
+    src: `/wallpapers/mood-${mood.id}.svg?v=2`,
+    thumb: `/wallpapers/mood-${mood.id}.svg?v=2`,
     uhd: false,
   })),
 ];

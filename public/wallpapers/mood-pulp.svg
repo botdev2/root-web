@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
-
-    <rect width="1600" height="900" fill="#E7D3A1"/>
-    <circle cx="1180" cy="220" r="160" fill="#E23B2F"/>
-    <path d="M0 620 C400 520 700 760 1600 560 L1600 900 L0 900 Z" fill="#1A120C"/>
-    <g fill="#1A120C" opacity="0.18">
-      <circle cx="0" cy="200" r="2"/><circle cx="53" cy="218" r="2"/><circle cx="106" cy="236" r="2"/><circle cx="159" cy="254" r="2"/><circle cx="212" cy="272" r="2"/><circle cx="265" cy="200" r="2"/><circle cx="318" cy="218" r="2"/><circle cx="371" cy="236" r="2"/><circle cx="424" cy="254" r="2"/><circle cx="477" cy="272" r="2"/><circle cx="530" cy="200" r="2"/><circle cx="583" cy="218" r="2"/><circle cx="636" cy="236" r="2"/><circle cx="689" cy="254" r="2"/><circle cx="742" cy="272" r="2"/><circle cx="795" cy="200" r="2"/><circle cx="848" cy="218" r="2"/><circle cx="901" cy="236" r="2"/><circle cx="954" cy="254" r="2"/><circle cx="1007" cy="272" r="2"/><circle cx="1060" cy="200" r="2"/><circle cx="1113" cy="218" r="2"/><circle cx="1166" cy="236" r="2"/><circle cx="1219" cy="254" r="2"/><circle cx="1272" cy="272" r="2"/><circle cx="1325" cy="200" r="2"/><circle cx="1378" cy="218" r="2"/><circle cx="1431" cy="236" r="2"/><circle cx="1484" cy="254" r="2"/><circle cx="1537" cy="272" r="2"/>
-    </g>
-    <rect x="80" y="120" width="420" height="16" fill="#1A120C"/>
-    <rect x="80" y="156" width="280" height="10" fill="#1A120C" opacity="0.7"/>
-  
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0.000" stop-color="#E7D3A1"/>
+      <stop offset="0.500" stop-color="#C47A28"/>
+      <stop offset="1.000" stop-color="#E23B2F"/>
+    </linearGradient>
+  </defs>
+  <rect width="1600" height="900" fill="url(#g)"/>
 </svg>

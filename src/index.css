@@ -82,6 +82,30 @@ textarea {
   display: none;
 }
 
+[data-theme="windows-98"] .wallpaper-layer {
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 8%), rgb(0 0 0 / 16%)),
+    var(--wallpaper-image) center / cover no-repeat;
+  opacity: 1;
+}
+
+[data-theme="windows-98"] .frost-header {
+  background: linear-gradient(90deg, #000080, #1084d0);
+}
+
+[data-theme="windows-98"] .frost-header .truncate {
+  color: #fff;
+}
+
+[data-theme="windows-98"] .frost-header button {
+  background: #c0c0c0;
+  color: #000;
+}
+
+[data-theme="windows-98"] .frost-header .absolute button {
+  background: transparent;
+}
+
 /* Snow sits on the wallpaper and under the app, so it never crosses text in a panel. */
 .snow-layer {
   position: absolute;

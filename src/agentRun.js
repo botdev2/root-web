@@ -49,9 +49,11 @@ export function presentTurn(message) {
   const actions = message.role === "assistant" && !message.trace?.length ? tools.map(actionFromCall).filter(Boolean) : [];
   if (message.trace?.length) {
     if (!text && message.role !== "assistant") return null;
+    if (message.text === text) return message;
     return { ...message, text, actions };
   }
   if (!text && !actions.length) return null;
+  if (message.text === text && actions.length === 0) return message;
   return { ...message, text, actions };
 }
 

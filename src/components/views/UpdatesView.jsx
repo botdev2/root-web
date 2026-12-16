@@ -4,6 +4,11 @@ import { APP_CHANNEL, APP_VERSION } from "../../version.js";
 
 const NOTES = [
   {
+    version: "0.2.92",
+    title: "Windows 98",
+    body: "Windows 98 theme added. Fixed UX performance bugs when a chat is over the context limit: a full thread keeps the latest messages on screen and stops redrawing the whole history on every update.",
+  },
+  {
     version: "0.2.56",
     title: "$PALM marketplace · DAO escrow",
     body: "Marketplace is now a $PALM utility: platform-held escrow supervised by the PALM DAO. 1% fee splits 30% to supervisors and 70% to holder revshare. Disputes escalate to DAO settle.",

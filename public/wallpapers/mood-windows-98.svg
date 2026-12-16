@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <rect width="1600" height="900" fill="#008080"/>
+  <g transform="translate(180,120)">
+    <rect width="520" height="340" fill="#C0C0C0" stroke="#000" stroke-width="2"/>
+    <rect x="4" y="4" width="512" height="28" fill="#000080"/>
+    <rect x="8" y="8" width="16" height="16" fill="#C0C0C0" stroke="#FFF" stroke-width="1"/>
+    <rect x="488" y="8" width="20" height="16" fill="#C0C0C0"/>
+    <rect x="16" y="48" width="488" height="276" fill="#FFFFFF" stroke="#808080"/>
+  </g>
+  <g transform="translate(760,220)">
+    <rect width="460" height="280" fill="#C0C0C0" stroke="#000" stroke-width="2"/>
+    <rect x="4" y="4" width="452" height="26" fill="#000080"/>
+    <rect x="16" y="46" width="428" height="168" fill="#FFFFFF" stroke="#808080"/>
+    <rect x="16" y="230" width="96" height="28" fill="#C0C0C0" stroke="#808080"/>
+    <rect x="348" y="230" width="96" height="28" fill="#C0C0C0" stroke="#808080"/>
+  </g>
+  <rect y="860" width="1600" height="40" fill="#C0C0C0"/>
+  <rect x="8" y="868" width="88" height="26" fill="#C0C0C0" stroke="#808080"/>
+  <rect x="108" y="868" width="160" height="26" fill="#C0C0C0" stroke="#808080"/>
+</svg>

@@ -944,6 +944,41 @@ THEMES.unshift(
   }),
 );
 
+THEMES.unshift({
+  id: "windows-98",
+  name: "Windows 98",
+  description: "Teal desktop, gray windows, a navy title bar",
+  isDark: false,
+  wallpaper: true,
+  wallpaperId: "mood-windows-98",
+  swatches: ["#008080", "#C0C0C0", "#000080", "#008000"],
+  vars: {
+    "--bg": "#C0C0C0",
+    "--top": "#C0C0C0",
+    "--sidebar": "#C0C0C0",
+    "--sidebar-sel": "#B5C7E3",
+    "--panel": "#C0C0C0",
+    "--panel-soft": "#D4D0C8",
+    "--input": "#FFFFFF",
+    "--stroke": "#808080",
+    "--stroke-soft": "#DFDFDF",
+    "--ink": "#000000",
+    "--muted": "#404040",
+    "--faint": "#606060",
+    "--accent": "#000080",
+    "--accent-soft": "#D6DCE8",
+    "--hover": "#D8D8D8",
+    "--tab": "#1084D0",
+    "--code": "#FFFFFF",
+    "--bubble": "#FFFFFF",
+    "--green": "#008000",
+    "--amber": "#808000",
+    "--rose": "#800000",
+    "--shell": "linear-gradient(180deg, #008080, #008080)",
+    "--ui-font": "Tahoma, \"MS Sans Serif\", \"Segoe UI\", sans-serif",
+  },
+});
+
 export const DEFAULT_THEME_ID = "default";
 
 export function findTheme(id) {
@@ -1014,6 +1049,14 @@ export const WALLPAPERS = [
     thumb: `/wallpapers/thumb/${id}.jpg`,
     uhd: true,
   })),
+  {
+    id: "mood-windows-98",
+    name: "Windows 98",
+    detail: "Teal desktop, gray windows, a navy title bar",
+    src: "/wallpapers/mood-windows-98.svg?v=1",
+    thumb: "/wallpapers/mood-windows-98.svg?v=1",
+    uhd: false,
+  },
   ...MOOD_THEMES.map((mood) => ({
     id: "mood-" + mood.id,
     name: mood.name,

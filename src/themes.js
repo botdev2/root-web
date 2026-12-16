@@ -934,7 +934,7 @@ const MOOD_THEMES = [
   { id: "snow-globe", name: "Snow Globe", description: "A pine, three berries, falling white", isDark: false, bg: "#E8F0F4", ink: "#1A2830", accent: "#C23A3A", green: "#2A6A48", snow: true },
 ];
 
-THEMES.push(
+THEMES.unshift(
   ...MOOD_THEMES.map((mood) => {
     const theme = makeTheme(mood);
     theme.wallpaper = true;

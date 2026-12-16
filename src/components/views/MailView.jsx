@@ -20,13 +20,13 @@ import {
 } from "../../mailApi.js";
 import MailTour, {
   MAIL_TOUR,
-  PRACTICE_SUBJECT,
-  PRACTICE_TEXT,
-  PRACTICE_TO,
+  WELCOME_SUBJECT,
+  WELCOME_TEXT,
+  WELCOME_TO,
   mailTourSeen,
   markMailTourSeen,
-  practiceInbox,
-  practiceSent,
+  welcomeInbox,
+  welcomeSent,
 } from "../MailTour.jsx";
 
 const FOLDERS = [
@@ -190,9 +190,9 @@ export default function MailView() {
       setSelectedId("");
       setMessage(null);
       setQuery("");
-      setTo(PRACTICE_TO);
-      setSubject(PRACTICE_SUBJECT);
-      setText(PRACTICE_TEXT);
+      setTo(WELCOME_TO);
+      setSubject(WELCOME_SUBJECT);
+      setText(WELCOME_TEXT);
     } else if (phase === "sent") {
       setComposing(false);
       setConnect("");
@@ -212,8 +212,8 @@ export default function MailView() {
       setConnect("");
       setFolder("inbox");
       setQuery("");
-      setSelectedId("practice-in");
-      setMessage(practiceInbox(mailbox));
+      setSelectedId("welcome-in");
+      setMessage(welcomeInbox(mailbox));
     } else if (phase === "apps" || phase === "api") {
       setComposing(false);
       setSelectedId("");
@@ -245,7 +245,7 @@ export default function MailView() {
   }, [token, connect, freshKey, loseSession]);
 
   useEffect(() => {
-    if (!token || !selectedId || composing || selectedId.startsWith("practice-")) {
+    if (!token || !selectedId || composing || selectedId.startsWith("welcome-")) {
       if (!selectedId) setMessage(null);
       return undefined;
     }
@@ -263,12 +263,12 @@ export default function MailView() {
     };
   }, [token, selectedId, composing, loseSession]);
 
-  const practice = useMemo(() => {
-    if (phase === "sent") return [practiceSent(mailbox)];
-    if (phase === "inbox" || phase === "read") return [practiceInbox(mailbox)];
+  const welcome = useMemo(() => {
+    if (phase === "sent") return [welcomeSent(mailbox)];
+    if (phase === "inbox" || phase === "read") return [welcomeInbox(mailbox)];
     return null;
   }, [phase, mailbox]);
-  const listed = practice || rows;
+  const listed = welcome || rows;
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -346,9 +346,9 @@ export default function MailView() {
     setComposing(false);
     setSelectedId("");
     setMessage(null);
-    setTo((value) => (value === PRACTICE_TO ? "" : value));
-    setSubject((value) => (value === PRACTICE_SUBJECT ? "" : value));
-    setText((value) => (value === PRACTICE_TEXT ? "" : value));
+    setTo((value) => (value === WELCOME_TO ? "" : value));
+    setSubject((value) => (value === WELCOME_SUBJECT ? "" : value));
+    setText((value) => (value === WELCOME_TEXT ? "" : value));
   };
 
   const nextTour = () => {
@@ -473,6 +473,7 @@ export default function MailView() {
                 key={item.id}
                 type="button"
                 onClick={() => pickFolder(item.id)}
+                data-mail={"folder-" + item.id}
                 className={`flex h-10 items-center gap-2.5 rounded-xl px-3 text-left text-[13px] ${
                   active ? "bg-[var(--sidebar-sel)] text-[var(--ink)]" : "text-[var(--muted)] hover:bg-[var(--hover)]"
                 }`}
@@ -558,6 +559,7 @@ export default function MailView() {
                 key={item.id}
                 type="button"
                 onClick={() => pickFolder(item.id)}
+                data-mail={"folder-" + item.id}
                 className={`h-8 shrink-0 rounded-lg px-3 text-[12.5px] ${
                   folder === item.id && !composing && !connect ? "bg-[var(--sidebar-sel)] text-[var(--ink)]" : "text-[var(--muted)]"
                 }`}
@@ -573,7 +575,7 @@ export default function MailView() {
               API
             </button>
           </div>
-          <div data-mail="list" className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+          <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
             {visible.length === 0 ? (
               <EmptyList folder={folderLabel} searching={Boolean(query.trim())} />
             ) : (
@@ -584,13 +586,14 @@ export default function MailView() {
                   <button
                     key={row.id}
                     type="button"
+                    data-mail={row.id.startsWith("welcome-") ? "row" : undefined}
                     onClick={() => {
                       setComposing(false);
                       setConnect("");
                       setSelectedId(row.id);
                       setError("");
-                      if (row.id === "practice-in") setMessage(practiceInbox(mailbox));
-                      else if (row.id === "practice-sent") setMessage(practiceSent(mailbox));
+                      if (row.id === "welcome-in") setMessage(welcomeInbox(mailbox));
+                      else if (row.id === "welcome-sent") setMessage(welcomeSent(mailbox));
                     }}
                     className={`flex w-full gap-3 border-b border-[var(--stroke-soft)] px-3 py-3 text-left hover:bg-[var(--hover)] ${
                       active ? "bg-[var(--sidebar-sel)]" : ""
@@ -738,8 +741,8 @@ function EmptyList({ folder, searching }) {
 function Reader({ message, onClose }) {
   const people = (message.to || []).map(shortBox).join(", ");
   return (
-    <div data-mail="reader" className="flex min-h-0 flex-1 flex-col">
-      <div className="flex items-start gap-3 border-b border-[var(--stroke-soft)] px-4 py-4 md:px-6">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div data-mail="reader" className="flex items-start gap-3 border-b border-[var(--stroke-soft)] px-4 py-4 md:px-6">
         <button
           type="button"
           onClick={onClose}
@@ -777,7 +780,7 @@ function Reader({ message, onClose }) {
 function Compose({ to, subject, text, busy, locked, onTo, onSubject, onText, onSend, onClose }) {
   const ready = to.trim().length > 0 && (subject.trim().length > 0 || text.trim().length > 0);
   return (
-    <div data-mail="compose" className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-[var(--stroke-soft)] px-4 py-3 md:px-5">
         <button
           type="button"
@@ -793,7 +796,7 @@ function Compose({ to, subject, text, busy, locked, onTo, onSubject, onText, onS
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-4 md:px-5">
-        <Field label="To" value={to} onChange={onTo} placeholder="name@gmail.com" readOnly={locked} />
+        <Field label="To" value={to} onChange={onTo} placeholder="name@gmail.com" readOnly={locked} mark="compose" />
         <Field label="Subject" value={subject} onChange={onSubject} placeholder="Subject" readOnly={locked} />
         <label className="flex min-h-0 flex-1 flex-col">
           <span className="mb-1.5 text-[11px] text-[var(--faint)]">Message</span>
@@ -819,16 +822,16 @@ function Compose({ to, subject, text, busy, locked, onTo, onSubject, onText, onS
           className="flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] text-[var(--bg)] disabled:opacity-50"
         >
           <Icon name="send" size={14} />
-          {locked ? "Send practice" : busy || "Send"}
+          {busy || "Send"}
         </button>
       </div>
     </div>
   );
 }
 
-function Field({ label, value, onChange, placeholder, readOnly }) {
+function Field({ label, value, onChange, placeholder, readOnly, mark }) {
   return (
-    <label className="block">
+    <label className="block" data-mail={mark || undefined}>
       <span className="mb-1.5 block text-[11px] text-[var(--faint)]">{label}</span>
       <input
         value={value}

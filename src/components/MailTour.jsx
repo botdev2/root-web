@@ -1,57 +1,63 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import portrait from "../assets/avatar.png";
 
-export const MAIL_TOUR_SEEN = "root-mail-tour-seen";
+export const MAIL_TOUR_SEEN = "root-mail-tour-seen-2";
+
+export const WELCOME_WALLET = "0x" + "000dead".padEnd(36, "0") + "dead";
+export const WELCOME_TO = WELCOME_WALLET + "@useroot.sh";
+export const WELCOME_SUBJECT = "Hello";
+export const WELCOME_TEXT = "Hello,\n\nI just opened my mailbox on Root.";
 
 export const MAIL_TOUR = [
   {
     id: "hello",
     kicker: "Mail",
     title: "This is your mailbox",
-    body: "A short tour. You'll send a practice letter and get a practice reply. Neither one leaves this page.",
+    body: "We'll write to 0x000dead and wait for the reply.",
     next: "Start",
   },
   {
     id: "address",
     kicker: "Address",
     title: "The address is your wallet",
-    body: "Mail to this address stays on Root. Any other address is sent out as email.",
+    body: "Mail to another wallet stays on Root. Any other address is sent out as email.",
     target: "address",
     next: "Next",
   },
   {
     id: "write",
-    kicker: "Practice",
-    title: "Write a test letter",
-    body: "It's addressed to tour@useroot.sh. Sending it only plays the mock.",
+    kicker: "New message",
+    title: "Write to 0x000dead",
+    body: "The letter is addressed. Send it.",
     target: "compose",
     phase: "compose",
-    next: "Send practice",
+    next: "Send",
   },
   {
     id: "sent",
     kicker: "Sent",
-    title: "It's in Sent",
-    body: "The letter is filed here. Your real Sent folder is unchanged.",
-    target: "list",
+    title: "On its way",
+    body: "Sent to 0x000dead.",
+    wait: "Waiting for a reply",
+    waitMs: 3200,
+    target: "row",
     phase: "sent",
-    next: "Next",
   },
   {
     id: "inbox",
     kicker: "Inbox",
-    title: "A reply arrived",
-    body: "tour@useroot.sh wrote back. This message is a mock, so you can see an arrival.",
-    target: "list",
+    title: "0x000dead wrote back",
+    body: "A letter just arrived.",
+    target: "folder-inbox",
     phase: "inbox",
     next: "Open it",
   },
   {
     id: "read",
     kicker: "Reading",
-    title: "That's the letter",
-    body: "Same desk as a real message. When the tour ends, your own mail is still here.",
+    title: "Welcome to Root",
+    body: "That's the letter. It stays in this mailbox.",
     target: "reader",
     phase: "read",
     next: "Next",
@@ -76,29 +82,35 @@ export const MAIL_TOUR = [
   },
 ];
 
-export const PRACTICE_TO = "tour@useroot.sh";
-export const PRACTICE_SUBJECT = "Test from Root";
-export const PRACTICE_TEXT = "This is a practice letter. It stays on this page.";
-
-export function practiceSent(mailbox) {
+export function welcomeSent(mailbox) {
   return {
-    id: "practice-sent",
+    id: "welcome-sent",
     from: mailbox,
-    to: [PRACTICE_TO],
-    subject: PRACTICE_SUBJECT,
-    text: PRACTICE_TEXT,
+    to: [WELCOME_TO],
+    subject: WELCOME_SUBJECT,
+    text: WELCOME_TEXT,
     receivedUtc: new Date().toISOString(),
     unread: false,
   };
 }
 
-export function practiceInbox(mailbox) {
+export function welcomeInbox(mailbox) {
   return {
-    id: "practice-in",
-    from: PRACTICE_TO,
+    id: "welcome-in",
+    from: WELCOME_TO,
     to: [mailbox],
-    subject: "Re: " + PRACTICE_SUBJECT,
-    text: "Got it.\n\nThis reply is a mock, so the inbox can show you what arriving mail looks like. Nothing was delivered.",
+    subject: "Welcome to Root",
+    text: [
+      "Welcome to Root.",
+      "",
+      "This mailbox belongs to your wallet. Letters between wallets stay here, encrypted, and open with the same signature you just used.",
+      "",
+      "You can write to any other wallet at @useroot.sh, or to a normal inbox. A mail app can add this account over IMAP and SMTP. When a program should send for you, make an email API key. It lasts 31 days.",
+      "",
+      "Glad you opened it.",
+      "",
+      "0x000dead",
+    ].join("\n"),
     receivedUtc: new Date().toISOString(),
     unread: true,
   };
@@ -120,9 +132,69 @@ export function markMailTourSeen() {
   }
 }
 
+function placeCard(rect, vw, vh, height) {
+  const margin = 16;
+  const popW = Math.min(360, vw - margin * 2);
+  const parked = { left: Math.max(margin, vw - popW - 20), top: Math.max(margin, vh - height - 20), width: popW };
+  if (!rect || vw < 720) {
+    if (!rect) return parked;
+    const centre = rect.top + rect.height / 2;
+    const top = centre > vh / 2 ? margin + 8 : Math.max(margin, vh - height - 16);
+    return { left: margin, top, width: Math.min(vw - margin * 2, 420) };
+  }
+  const gap = 18;
+  const clampTop = (top) => Math.min(Math.max(margin, top), vh - height - margin);
+  const clampLeft = (left) => Math.min(Math.max(margin, left), vw - popW - margin);
+  const centreX = rect.left + rect.width / 2;
+  const centreY = rect.top + rect.height / 2;
+  const options = [
+    { left: rect.left + rect.width + gap, top: clampTop(centreY - height / 2) },
+    { left: rect.left - gap - popW, top: clampTop(centreY - height / 2) },
+    { left: clampLeft(centreX - popW / 2), top: rect.top + rect.height + gap },
+    { left: clampLeft(centreX - popW / 2), top: rect.top - gap - height },
+  ];
+  for (const spot of options) {
+    if (spot.left >= margin && spot.left + popW <= vw - margin && spot.top >= margin && spot.top + height <= vh - margin) {
+      return { ...spot, width: popW };
+    }
+  }
+  return parked;
+}
+
 export default function MailTour({ step, onBack, onNext, onSkip }) {
   const current = MAIL_TOUR[step] || MAIL_TOUR[0];
   const [spot, setSpot] = useState(null);
+  const [box, setBox] = useState({ w: window.innerWidth, h: window.innerHeight });
+  const [cardHeight, setCardHeight] = useState(220);
+  const [waiting, setWaiting] = useState(false);
+  const cardRef = useRef(null);
+  const nextRef = useRef(onNext);
+  nextRef.current = onNext;
+
+  useEffect(() => {
+    const fit = () => setBox({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, []);
+
+  useEffect(() => {
+    if (!current.waitMs) {
+      setWaiting(false);
+      return undefined;
+    }
+    setWaiting(true);
+    const timer = window.setTimeout(() => nextRef.current(), current.waitMs);
+    return () => window.clearTimeout(timer);
+  }, [step, current.waitMs]);
+
+  useEffect(() => {
+    const node = cardRef.current;
+    if (!node || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(() => setCardHeight(node.offsetHeight || 220));
+    observer.observe(node);
+    setCardHeight(node.offsetHeight || 220);
+    return () => observer.disconnect();
+  }, [step, waiting]);
 
   useEffect(() => {
     const target = current.target;
@@ -133,20 +205,20 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
     let frame = 0;
     const measure = () => {
       const node = Array.from(document.querySelectorAll('[data-mail="' + target + '"]')).find((item) => {
-        const box = item.getBoundingClientRect();
-        return box.width > 2 && box.height > 2;
+        const rect = item.getBoundingClientRect();
+        return rect.width > 2 && rect.height > 2;
       });
       if (!node) {
         setSpot(null);
         return;
       }
-      const box = node.getBoundingClientRect();
+      const rect = node.getBoundingClientRect();
       const pad = 6;
       setSpot({
-        left: Math.max(8, box.left - pad),
-        top: Math.max(8, box.top - pad),
-        width: box.width + pad * 2,
-        height: box.height + pad * 2,
+        left: Math.max(8, rect.left - pad),
+        top: Math.max(8, rect.top - pad),
+        width: rect.width + pad * 2,
+        height: rect.height + pad * 2,
         borderRadius: 16,
         zIndex: 70,
       });
@@ -158,7 +230,7 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
     };
     window.addEventListener("resize", onMove);
     window.addEventListener("scroll", onMove, true);
-    const timer = window.setInterval(measure, 500);
+    const timer = window.setInterval(measure, 400);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("resize", onMove);
@@ -169,20 +241,25 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
 
   useEffect(() => {
     if (!current.target) return undefined;
-    const node = document.querySelector('[data-mail="' + current.target + '"]');
+    const node = Array.from(document.querySelectorAll('[data-mail="' + current.target + '"]')).find((item) => {
+      const rect = item.getBoundingClientRect();
+      return rect.width > 2 && rect.height > 2;
+    });
     node?.scrollIntoView({ block: "nearest" });
     return undefined;
   }, [current.target, step]);
 
   const progress = ((step + 1) / MAIL_TOUR.length) * 100;
+  const card = placeCard(spot, box.w, box.h, cardHeight);
   return createPortal(
     <>
       {spot && <div className="tour-ring" style={spot} />}
       <div
+        ref={cardRef}
         className="tour-card"
         role="dialog"
         aria-label="Mail tour"
-        style={{ right: 20, bottom: 20, width: "min(360px, calc(100vw - 28px))", zIndex: 80 }}
+        style={{ left: card.left, top: card.top, width: card.width, zIndex: 80 }}
       >
         <div className="tour-progress">
           <span style={{ width: progress + "%" }} />
@@ -202,8 +279,17 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
               <h3 className="text-[18px] leading-[1.25] tracking-[-0.01em] text-[var(--ink)]">{current.title}</h3>
               <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[var(--muted)]">{current.body}</p>
             </div>
+            {waiting && (
+              <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--amber)]">
+                <span className="relative inline-flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--amber)] opacity-70" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-[var(--amber)]" />
+                </span>
+                <span>{current.wait}</span>
+              </div>
+            )}
             <div className="mt-3.5 flex items-center gap-2">
-              {step > 0 && (
+              {step > 0 && !waiting && (
                 <button
                   type="button"
                   onClick={onBack}
@@ -215,13 +301,15 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
               <span className="flex-1 text-[11px] tabular-nums text-[var(--faint)]">
                 {step + 1} / {MAIL_TOUR.length}
               </span>
-              <button
-                type="button"
-                onClick={onNext}
-                className="h-9 rounded-lg bg-[var(--accent)] px-4 text-[13px] text-[var(--bg)]"
-              >
-                {current.next}
-              </button>
+              {!waiting && (
+                <button
+                  type="button"
+                  onClick={onNext}
+                  className="h-9 rounded-lg bg-[var(--accent)] px-4 text-[13px] text-[var(--bg)]"
+                >
+                  {current.next}
+                </button>
+              )}
             </div>
           </div>
         </div>

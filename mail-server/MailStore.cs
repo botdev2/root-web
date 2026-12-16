@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using MimeKit;
 
@@ -26,6 +28,7 @@ internal sealed class MailboxFile
 internal sealed class MailStore
 {
     public const string Domain = MailAddress.Domain;
+    public const int ApiKeyDays = 31;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -73,21 +76,94 @@ internal sealed class MailStore
         return crypto.IssueToken(wallet);
     }
 
-    public bool TryAuthorize(string? header, out string wallet)
+    public bool TrySession(string? header, out string wallet)
     {
         wallet = "";
-        if (string.IsNullOrWhiteSpace(header))
+        var value = Bearer(header);
+        return value.Length > 0 && crypto.TryReadToken(value, out wallet);
+    }
+
+    public bool TryAuthorize(string? header, out string wallet)
+    {
+        if (TrySession(header, out wallet))
         {
-            return false;
+            return true;
         }
 
-        var value = header.Trim();
-        if (value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        return TryApiKey(Bearer(header), out wallet);
+    }
+
+    public IReadOnlyList<MailApiKeyPublic> ListKeys(string wallet)
+    {
+        var owner = MailAddress.NormalizeWallet(wallet) ?? "";
+        lock (gate)
         {
-            value = value.Substring(7).Trim();
+            return LoadKeys()
+                .Where(row => string.Equals(row.Wallet, owner, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(row => row.CreatedUtc)
+                .Select(MailApiKeyPublic.From)
+                .ToList();
+        }
+    }
+
+    public MailApiKeyCreated CreateKey(string wallet)
+    {
+        var owner = MailAddress.NormalizeWallet(wallet);
+        if (owner == null)
+        {
+            throw new InvalidOperationException("Use the wallet address that owns this mailbox.");
         }
 
-        return crypto.TryReadToken(value, out wallet);
+        lock (gate)
+        {
+            var all = LoadKeys();
+            var active = all.Count(row =>
+                string.Equals(row.Wallet, owner, StringComparison.OrdinalIgnoreCase) &&
+                row.ExpiresUtc > DateTimeOffset.UtcNow);
+            if (active >= 5)
+            {
+                throw new InvalidOperationException("Five keys are already active. Revoke one first.");
+            }
+
+            var secret = "rm_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(24)).ToLowerInvariant();
+            var row = new MailApiKeyRecord
+            {
+                Id = Guid.NewGuid().ToString("N")[..12],
+                Wallet = owner,
+                Hash = HashSecret(secret),
+                Prefix = secret[..7],
+                CreatedUtc = DateTimeOffset.UtcNow,
+                ExpiresUtc = DateTimeOffset.UtcNow.AddDays(ApiKeyDays)
+            };
+            all.Add(row);
+            SaveKeys(all);
+            return new MailApiKeyCreated
+            {
+                Secret = secret,
+                Id = row.Id,
+                Prefix = row.Prefix,
+                ExpiresUtc = row.ExpiresUtc
+            };
+        }
+    }
+
+    public bool RevokeKey(string wallet, string id)
+    {
+        var owner = MailAddress.NormalizeWallet(wallet) ?? "";
+        lock (gate)
+        {
+            var all = LoadKeys();
+            var removed = all.RemoveAll(row =>
+                string.Equals(row.Id, id, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(row.Wallet, owner, StringComparison.OrdinalIgnoreCase));
+            if (removed == 0)
+            {
+                return false;
+            }
+
+            SaveKeys(all);
+            return true;
+        }
     }
 
     public async Task<string> SendAsync(string fromWallet, string toAddress, string subject, string text, CancellationToken cancellationToken)
@@ -397,6 +473,83 @@ internal sealed class MailStore
         return Path.Combine(MailboxDir(address), "index.json");
     }
 
+    private string KeysPath => Path.Combine(RootPath, "api-keys.json");
+
+    private static string Bearer(string? header)
+    {
+        if (string.IsNullOrWhiteSpace(header))
+        {
+            return "";
+        }
+
+        var value = header.Trim();
+        if (value.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            value = value.Substring(7).Trim();
+        }
+
+        return value;
+    }
+
+    private bool TryApiKey(string secret, out string wallet)
+    {
+        wallet = "";
+        if (!secret.StartsWith("rm_", StringComparison.Ordinal) || secret.Length < 16)
+        {
+            return false;
+        }
+
+        var hashBytes = Encoding.UTF8.GetBytes(HashSecret(secret));
+        lock (gate)
+        {
+            foreach (var row in LoadKeys())
+            {
+                if (row.ExpiresUtc <= DateTimeOffset.UtcNow)
+                {
+                    continue;
+                }
+
+                var given = Encoding.UTF8.GetBytes(row.Hash ?? "");
+                if (given.Length != hashBytes.Length || !CryptographicOperations.FixedTimeEquals(given, hashBytes))
+                {
+                    continue;
+                }
+
+                var owner = MailAddress.NormalizeWallet(row.Wallet);
+                if (owner == null)
+                {
+                    return false;
+                }
+
+                wallet = owner;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private List<MailApiKeyRecord> LoadKeys()
+    {
+        if (!File.Exists(KeysPath))
+        {
+            return new List<MailApiKeyRecord>();
+        }
+
+        var json = File.ReadAllText(KeysPath);
+        return JsonSerializer.Deserialize<List<MailApiKeyRecord>>(json, JsonOptions) ?? new List<MailApiKeyRecord>();
+    }
+
+    private void SaveKeys(List<MailApiKeyRecord> keys)
+    {
+        File.WriteAllText(KeysPath, JsonSerializer.Serialize(keys, JsonOptions));
+    }
+
+    private static string HashSecret(string secret)
+    {
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(secret))).ToLowerInvariant();
+    }
+
     private static string Normalize(string? address)
     {
         var value = MailAddress.ParseMailbox(address);
@@ -438,6 +591,45 @@ internal sealed class MailStore
             Uid = entry.Uid
         };
     }
+}
+
+internal sealed class MailApiKeyRecord
+{
+    public string Id { get; set; } = "";
+    public string Wallet { get; set; } = "";
+    public string Hash { get; set; } = "";
+    public string Prefix { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset ExpiresUtc { get; set; }
+}
+
+internal sealed class MailApiKeyPublic
+{
+    public string Id { get; set; } = "";
+    public string Prefix { get; set; } = "";
+    public DateTimeOffset CreatedUtc { get; set; }
+    public DateTimeOffset ExpiresUtc { get; set; }
+    public bool Expired { get; set; }
+
+    public static MailApiKeyPublic From(MailApiKeyRecord row)
+    {
+        return new MailApiKeyPublic
+        {
+            Id = row.Id,
+            Prefix = row.Prefix,
+            CreatedUtc = row.CreatedUtc,
+            ExpiresUtc = row.ExpiresUtc,
+            Expired = row.ExpiresUtc <= DateTimeOffset.UtcNow
+        };
+    }
+}
+
+internal sealed class MailApiKeyCreated
+{
+    public string Secret { get; set; } = "";
+    public string Id { get; set; } = "";
+    public string Prefix { get; set; } = "";
+    public DateTimeOffset ExpiresUtc { get; set; }
 }
 
 internal sealed class MailReadResult

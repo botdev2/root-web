@@ -101,7 +101,7 @@ internal static class Program
             {
                 context.Response.Headers.AccessControlAllowOrigin = origin;
                 context.Response.Headers.AccessControlAllowHeaders = "authorization,content-type";
-                context.Response.Headers.AccessControlAllowMethods = "GET,POST,OPTIONS";
+                context.Response.Headers.AccessControlAllowMethods = "GET,POST,DELETE,OPTIONS";
                 context.Response.Headers.Vary = "Origin";
             }
 
@@ -210,6 +210,50 @@ internal static class Program
             {
                 return Results.BadRequest(new { error = ex.Message });
             }
+        });
+        app.MapGet("/v1/keys", (HttpRequest request) =>
+        {
+            if (!store.TrySession(request.Headers.Authorization.ToString(), out var wallet))
+            {
+                return Results.Json(new { error = "Open the mailbox with your wallet first." }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            return Results.Json(new { keys = store.ListKeys(wallet), days = MailStore.ApiKeyDays });
+        });
+        app.MapPost("/v1/keys", (HttpRequest request) =>
+        {
+            if (!store.TrySession(request.Headers.Authorization.ToString(), out var wallet))
+            {
+                return Results.Json(new { error = "Open the mailbox with your wallet first." }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            try
+            {
+                var created = store.CreateKey(wallet);
+                return Results.Json(new
+                {
+                    key = created.Secret,
+                    id = created.Id,
+                    prefix = created.Prefix,
+                    expiresAt = created.ExpiresUtc,
+                    days = MailStore.ApiKeyDays
+                });
+            }
+            catch (Exception ex)
+            {
+                return Results.BadRequest(new { error = ex.Message });
+            }
+        });
+        app.MapDelete("/v1/keys/{id}", (string id, HttpRequest request) =>
+        {
+            if (!store.TrySession(request.Headers.Authorization.ToString(), out var wallet))
+            {
+                return Results.Json(new { error = "Open the mailbox with your wallet first." }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            return store.RevokeKey(wallet, id)
+                ? Results.Json(new { ok = true })
+                : Results.NotFound();
         });
 
         app.Lifetime.ApplicationStopping.Register(() =>

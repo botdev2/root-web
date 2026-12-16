@@ -2,17 +2,32 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useIdentity } from "../../Identity.jsx";
 import { Icon } from "../Icons.jsx";
 import {
+  appleMailProfile,
   clearMailToken,
+  createMailKey,
+  downloadText,
   listMail,
+  listMailKeys,
   loginMessage,
   mailInfo,
   mailboxFor,
   openMailSession,
   readMail,
   readMailToken,
+  revokeMailKey,
   sendMail,
   writeMailToken,
 } from "../../mailApi.js";
+import MailTour, {
+  MAIL_TOUR,
+  PRACTICE_SUBJECT,
+  PRACTICE_TEXT,
+  PRACTICE_TO,
+  mailTourSeen,
+  markMailTourSeen,
+  practiceInbox,
+  practiceSent,
+} from "../MailTour.jsx";
 
 const FOLDERS = [
   { id: "inbox", label: "Inbox", icon: "mail" },
@@ -72,6 +87,12 @@ export default function MailView() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const [client, setClient] = useState(null);
+  const [connect, setConnect] = useState("");
+  const [keys, setKeys] = useState([]);
+  const [freshKey, setFreshKey] = useState("");
+  const [freshId, setFreshId] = useState("");
+  const [tourOpen, setTourOpen] = useState(false);
+  const [tourStep, setTourStep] = useState(0);
 
   useEffect(() => {
     if (!token) {
@@ -99,8 +120,21 @@ export default function MailView() {
     setSelectedId("");
     setMessage(null);
     setComposing(false);
+    setConnect("");
+    setKeys([]);
+    setFreshKey("");
+    setFreshId("");
+    setTourOpen(false);
+    setTourStep(0);
     setError("");
   }, [address]);
+
+  useEffect(() => {
+    if (token && !mailTourSeen()) {
+      setTourOpen(true);
+      setTourStep(0);
+    }
+  }, [token]);
 
   const loseSession = useCallback(
     (err) => {
@@ -146,8 +180,72 @@ export default function MailView() {
     };
   }, [token, refresh, loseSession]);
 
+  const phase = tourOpen ? MAIL_TOUR[tourStep]?.phase || "" : "";
+
   useEffect(() => {
-    if (!token || !selectedId || composing) {
+    if (!tourOpen) return undefined;
+    if (phase === "compose") {
+      setComposing(true);
+      setConnect("");
+      setSelectedId("");
+      setMessage(null);
+      setQuery("");
+      setTo(PRACTICE_TO);
+      setSubject(PRACTICE_SUBJECT);
+      setText(PRACTICE_TEXT);
+    } else if (phase === "sent") {
+      setComposing(false);
+      setConnect("");
+      setFolder("sent");
+      setSelectedId("");
+      setMessage(null);
+      setQuery("");
+    } else if (phase === "inbox") {
+      setComposing(false);
+      setConnect("");
+      setFolder("inbox");
+      setSelectedId("");
+      setMessage(null);
+      setQuery("");
+    } else if (phase === "read") {
+      setComposing(false);
+      setConnect("");
+      setFolder("inbox");
+      setQuery("");
+      setSelectedId("practice-in");
+      setMessage(practiceInbox(mailbox));
+    } else if (phase === "apps" || phase === "api") {
+      setComposing(false);
+      setSelectedId("");
+      setMessage(null);
+      setConnect(phase);
+    } else {
+      setComposing(false);
+      setConnect("");
+      setSelectedId("");
+      setMessage(null);
+    }
+    return undefined;
+  }, [tourOpen, tourStep, phase, mailbox]);
+
+  useEffect(() => {
+    if (!token || !connect) return undefined;
+    let stop = false;
+    listMailKeys(token)
+      .then((data) => {
+        if (!stop) setKeys(Array.isArray(data.keys) ? data.keys : []);
+      })
+      .catch((err) => {
+        if (stop || loseSession(err)) return;
+        setError(err.message || "Could not load API keys.");
+      });
+    return () => {
+      stop = true;
+    };
+  }, [token, connect, freshKey, loseSession]);
+
+  useEffect(() => {
+    if (!token || !selectedId || composing || selectedId.startsWith("practice-")) {
       if (!selectedId) setMessage(null);
       return undefined;
     }
@@ -165,13 +263,20 @@ export default function MailView() {
     };
   }, [token, selectedId, composing, loseSession]);
 
+  const practice = useMemo(() => {
+    if (phase === "sent") return [practiceSent(mailbox)];
+    if (phase === "inbox" || phase === "read") return [practiceInbox(mailbox)];
+    return null;
+  }, [phase, mailbox]);
+  const listed = practice || rows;
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) =>
+    if (!q) return listed;
+    return listed.filter((row) =>
       [row.from, ...(row.to || []), row.subject].join(" ").toLowerCase().includes(q),
     );
-  }, [rows, query]);
+  }, [listed, query]);
 
   const openMailbox = async () => {
     setBusy("Opening mailbox");
@@ -210,6 +315,7 @@ export default function MailView() {
 
   const startCompose = () => {
     setComposing(true);
+    setConnect("");
     setSelectedId("");
     setMessage(null);
     setError("");
@@ -218,8 +324,89 @@ export default function MailView() {
   const pickFolder = (id) => {
     setFolder(id);
     setComposing(false);
+    setConnect("");
     setSelectedId("");
+    setMessage(null);
     setQuery("");
+  };
+
+  const openConnect = (tab) => {
+    setConnect(tab);
+    setComposing(false);
+    setSelectedId("");
+    setMessage(null);
+    setError("");
+  };
+
+  const endTour = () => {
+    markMailTourSeen();
+    setTourOpen(false);
+    setTourStep(0);
+    setConnect("");
+    setComposing(false);
+    setSelectedId("");
+    setMessage(null);
+    setTo((value) => (value === PRACTICE_TO ? "" : value));
+    setSubject((value) => (value === PRACTICE_SUBJECT ? "" : value));
+    setText((value) => (value === PRACTICE_TEXT ? "" : value));
+  };
+
+  const nextTour = () => {
+    if (tourStep >= MAIL_TOUR.length - 1) endTour();
+    else setTourStep((value) => value + 1);
+  };
+
+  const mintKey = async () => {
+    setBusy("Creating key");
+    setError("");
+    try {
+      const created = await createMailKey(token);
+      setFreshKey(created.key || "");
+      setFreshId(created.id || "");
+    } catch (err) {
+      if (!loseSession(err)) setError(err.message || "Could not create a key.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const dropKey = async (id) => {
+    setError("");
+    try {
+      await revokeMailKey(token, id);
+      if (freshId === id) {
+        setFreshKey("");
+        setFreshId("");
+      }
+      const data = await listMailKeys(token);
+      setKeys(Array.isArray(data.keys) ? data.keys : []);
+    } catch (err) {
+      if (!loseSession(err)) setError(err.message || "Could not revoke that key.");
+    }
+  };
+
+  const mailPassword = freshKey || token;
+  const setupText = [
+    "Address: " + mailbox,
+    "IMAP: " + (client?.host || "") + " port " + (client?.imap || 993) + " SSL",
+    "SMTP: " + (client?.host || "") + " port " + (client?.submit || 587) + " STARTTLS",
+    "Username: " + mailbox,
+    "Password: " + mailPassword,
+  ].join("\n");
+
+  const addApple = () => {
+    if (!client?.host) return;
+    downloadText(
+      "root-mail.mobileconfig",
+      appleMailProfile({
+        mailbox,
+        host: client.host,
+        imap: client.imap,
+        submit: client.submit,
+        password: mailPassword,
+      }),
+      "application/x-apple-aspen-config",
+    );
   };
 
   const copyText = async (value, kind) => {
@@ -257,11 +444,15 @@ export default function MailView() {
     );
   }
 
-  const detailOpen = composing || Boolean(message);
+  const detailOpen = composing || Boolean(message) || Boolean(connect);
   const folderLabel = FOLDERS.find((item) => item.id === folder)?.label || "Inbox";
+  const displayCounts = {
+    inbox: phase === "inbox" || phase === "read" ? 1 : counts.inbox || 0,
+    sent: phase === "sent" ? 1 : counts.sent || 0,
+  };
 
   return (
-    <div className="flex min-h-0 flex-1 gap-3 p-3 md:p-4">
+    <div className="relative flex min-h-0 flex-1 gap-3 p-3 md:p-4">
       <aside className="frost-panel hidden w-[228px] shrink-0 flex-col rounded-2xl border border-[var(--stroke)] md:flex">
         <div className="p-3 pb-2">
           <button
@@ -275,8 +466,8 @@ export default function MailView() {
         </div>
         <nav className="flex flex-col gap-0.5 px-2">
           {FOLDERS.map((item) => {
-            const active = folder === item.id && !composing;
-            const count = counts[item.id] || 0;
+            const active = folder === item.id && !composing && !connect;
+            const count = displayCounts[item.id] || 0;
             return (
               <button
                 key={item.id}
@@ -297,9 +488,10 @@ export default function MailView() {
         </nav>
         <button
           type="button"
+          data-mail="address"
           onClick={() => copyText(mailbox, "address")}
           title={mailbox}
-          className="mx-3 mb-3 mt-auto rounded-xl border border-[var(--stroke-soft)] px-3 py-2.5 text-left hover:bg-[var(--hover)]"
+          className="mx-3 mb-2 mt-auto rounded-xl border border-[var(--stroke-soft)] px-3 py-2.5 text-left hover:bg-[var(--hover)]"
         >
           <div className="flex items-center gap-1.5 text-[11px] text-[var(--faint)]">
             <Icon name="lock" size={12} />
@@ -307,20 +499,26 @@ export default function MailView() {
           </div>
           <div className="mt-1 truncate text-[12.5px] text-[var(--ink)]">{shortBox(mailbox)}</div>
         </button>
-        {client?.imap ? (
-          <div className="mx-3 mb-3 rounded-xl border border-[var(--stroke-soft)] px-3 py-2.5">
-            <div className="text-[11px] text-[var(--faint)]">Mail client</div>
-            <div className="mt-1 text-[12px] text-[var(--ink)]">{client.host}</div>
-            <div className="mt-0.5 text-[11.5px] text-[var(--muted)]">IMAP {client.imap} · SMTP {client.submit}</div>
-            <button
-              type="button"
-              onClick={() => copyText(token, "password")}
-              className="mt-2 text-[12px] text-[var(--ink)] underline-offset-2 hover:underline"
-            >
-              {copied === "password" ? "Password copied" : "Copy password"}
-            </button>
-          </div>
-        ) : null}
+        <div className="mx-3 mb-3 grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => openConnect("apps")}
+            className={`h-9 rounded-lg border text-[12px] ${
+              connect === "apps" ? "border-[var(--accent)] text-[var(--ink)]" : "border-[var(--stroke)] text-[var(--muted)] hover:bg-[var(--hover)]"
+            }`}
+          >
+            Mail apps
+          </button>
+          <button
+            type="button"
+            onClick={() => openConnect("api")}
+            className={`h-9 rounded-lg border text-[12px] ${
+              connect === "api" ? "border-[var(--accent)] text-[var(--ink)]" : "border-[var(--stroke)] text-[var(--muted)] hover:bg-[var(--hover)]"
+            }`}
+          >
+            Email API
+          </button>
+        </div>
       </aside>
 
       <div className="frost-panel flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-[var(--stroke)]">
@@ -346,22 +544,36 @@ export default function MailView() {
               />
             </label>
           </div>
-          <div className="flex gap-1 px-3 pt-2 md:hidden">
+          <div className="flex gap-1 overflow-x-auto px-3 pt-2 md:hidden">
+            <button
+              type="button"
+              data-mail="address"
+              onClick={() => copyText(mailbox, "address")}
+              className="h-8 shrink-0 rounded-lg px-2 text-[12px] text-[var(--muted)]"
+            >
+              {shortBox(mailbox)}
+            </button>
             {FOLDERS.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => pickFolder(item.id)}
-                className={`h-8 rounded-lg px-3 text-[12.5px] ${
-                  folder === item.id && !composing ? "bg-[var(--sidebar-sel)] text-[var(--ink)]" : "text-[var(--muted)]"
+                className={`h-8 shrink-0 rounded-lg px-3 text-[12.5px] ${
+                  folder === item.id && !composing && !connect ? "bg-[var(--sidebar-sel)] text-[var(--ink)]" : "text-[var(--muted)]"
                 }`}
               >
                 {item.label}
-                {counts[item.id] > 0 ? " " + counts[item.id] : ""}
+                {displayCounts[item.id] > 0 ? " " + displayCounts[item.id] : ""}
               </button>
             ))}
+            <button type="button" onClick={() => openConnect("apps")} className="h-8 shrink-0 rounded-lg px-3 text-[12.5px] text-[var(--muted)]">
+              Apps
+            </button>
+            <button type="button" onClick={() => openConnect("api")} className="h-8 shrink-0 rounded-lg px-3 text-[12.5px] text-[var(--muted)]">
+              API
+            </button>
           </div>
-          <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+          <div data-mail="list" className="scroll-thin min-h-0 flex-1 overflow-y-auto">
             {visible.length === 0 ? (
               <EmptyList folder={folderLabel} searching={Boolean(query.trim())} />
             ) : (
@@ -374,8 +586,11 @@ export default function MailView() {
                     type="button"
                     onClick={() => {
                       setComposing(false);
+                      setConnect("");
                       setSelectedId(row.id);
                       setError("");
+                      if (row.id === "practice-in") setMessage(practiceInbox(mailbox));
+                      else if (row.id === "practice-sent") setMessage(practiceSent(mailbox));
                     }}
                     className={`flex w-full gap-3 border-b border-[var(--stroke-soft)] px-3 py-3 text-left hover:bg-[var(--hover)] ${
                       active ? "bg-[var(--sidebar-sel)]" : ""
@@ -404,16 +619,35 @@ export default function MailView() {
           {error && (
             <div className="border-b border-[var(--stroke-soft)] px-5 py-2 text-[12.5px] text-[var(--muted)]">{error}</div>
           )}
-          {composing ? (
+          {connect ? (
+            <Connect
+              tab={connect}
+              mailbox={mailbox}
+              client={client}
+              keys={keys}
+              freshKey={freshKey}
+              busy={busy}
+              copied={copied}
+              password={mailPassword}
+              setupText={setupText}
+              onTab={setConnect}
+              onClose={() => setConnect("")}
+              onCopy={copyText}
+              onApple={addApple}
+              onMint={mintKey}
+              onRevoke={dropKey}
+            />
+          ) : composing ? (
             <Compose
               to={to}
               subject={subject}
               text={text}
               busy={busy}
+              locked={phase === "compose"}
               onTo={setTo}
               onSubject={setSubject}
               onText={setText}
-              onSend={deliver}
+              onSend={phase === "compose" ? nextTour : deliver}
               onClose={() => setComposing(false)}
             />
           ) : message ? (
@@ -423,13 +657,13 @@ export default function MailView() {
               <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--stroke)] bg-[var(--panel-soft)] text-[var(--muted)]">
                 <Icon name="mail" size={20} />
               </span>
-              <div className="mt-4 text-[15px]">{rows.length === 0 ? folderLabel + " is clear" : "Select a message"}</div>
+              <div className="mt-4 text-[15px]">{listed.length === 0 ? folderLabel + " is clear" : "Select a message"}</div>
               <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-[var(--muted)]">
-                {rows.length === 0
+                {listed.length === 0
                   ? "Write to another wallet address at @useroot.sh."
                   : "Open a message from the list."}
               </p>
-              {rows.length === 0 && (
+              {listed.length === 0 && (
                 <button
                   type="button"
                   onClick={startCompose}
@@ -443,6 +677,25 @@ export default function MailView() {
           )}
         </section>
       </div>
+      {tourOpen ? (
+        <MailTour
+          step={tourStep}
+          onBack={() => setTourStep((value) => Math.max(0, value - 1))}
+          onNext={nextTour}
+          onSkip={endTour}
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={() => {
+            setTourStep(0);
+            setTourOpen(true);
+          }}
+          className="fixed bottom-5 right-5 z-40 h-10 rounded-full border border-[var(--stroke)] bg-[var(--panel)] px-4 text-[13px] text-[var(--ink)] shadow-lg hover:bg-[var(--hover)]"
+        >
+          Tour
+        </button>
+      )}
     </div>
   );
 }
@@ -485,7 +738,7 @@ function EmptyList({ folder, searching }) {
 function Reader({ message, onClose }) {
   const people = (message.to || []).map(shortBox).join(", ");
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-mail="reader" className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-start gap-3 border-b border-[var(--stroke-soft)] px-4 py-4 md:px-6">
         <button
           type="button"
@@ -521,10 +774,10 @@ function Reader({ message, onClose }) {
   );
 }
 
-function Compose({ to, subject, text, busy, onTo, onSubject, onText, onSend, onClose }) {
+function Compose({ to, subject, text, busy, locked, onTo, onSubject, onText, onSend, onClose }) {
   const ready = to.trim().length > 0 && (subject.trim().length > 0 || text.trim().length > 0);
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div data-mail="compose" className="flex min-h-0 flex-1 flex-col">
       <div className="flex items-center gap-2 border-b border-[var(--stroke-soft)] px-4 py-3 md:px-5">
         <button
           type="button"
@@ -540,12 +793,13 @@ function Compose({ to, subject, text, busy, onTo, onSubject, onText, onSend, onC
         </button>
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 py-4 md:px-5">
-        <Field label="To" value={to} onChange={onTo} placeholder="name@gmail.com" />
-        <Field label="Subject" value={subject} onChange={onSubject} placeholder="Subject" />
+        <Field label="To" value={to} onChange={onTo} placeholder="name@gmail.com" readOnly={locked} />
+        <Field label="Subject" value={subject} onChange={onSubject} placeholder="Subject" readOnly={locked} />
         <label className="flex min-h-0 flex-1 flex-col">
           <span className="mb-1.5 text-[11px] text-[var(--faint)]">Message</span>
           <textarea
             value={text}
+            readOnly={locked}
             onChange={(event) => onText(event.target.value)}
             placeholder="Write a message"
             className="min-h-[180px] flex-1 resize-none rounded-xl border border-[var(--stroke)] bg-[var(--input)] px-3 py-2.5 text-[14px] leading-relaxed outline-none"
@@ -565,23 +819,140 @@ function Compose({ to, subject, text, busy, onTo, onSubject, onText, onSend, onC
           className="flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] text-[var(--bg)] disabled:opacity-50"
         >
           <Icon name="send" size={14} />
-          {busy || "Send"}
+          {locked ? "Send practice" : busy || "Send"}
         </button>
       </div>
     </div>
   );
 }
 
-function Field({ label, value, onChange, placeholder }) {
+function Field({ label, value, onChange, placeholder, readOnly }) {
   return (
     <label className="block">
       <span className="mb-1.5 block text-[11px] text-[var(--faint)]">{label}</span>
       <input
         value={value}
+        readOnly={readOnly}
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         className="h-10 w-full rounded-xl border border-[var(--stroke)] bg-[var(--input)] px-3 text-[14px] outline-none"
       />
     </label>
+  );
+}
+
+function Connect({ tab, mailbox, client, keys, freshKey, busy, copied, password, setupText, onTab, onClose, onCopy, onApple, onMint, onRevoke }) {
+  const origin = typeof window !== "undefined" ? window.location.origin : "https://chat.useroot.sh";
+  const sample = [
+    "curl " + origin + "/mail/v1/send \\",
+    '  -H "Authorization: Bearer ' + (freshKey || "YOUR_KEY") + '" \\',
+    '  -H "Content-Type: application/json" \\',
+    '  -d \'{"to":"name@gmail.com","subject":"Hello","text":"Hi"}\'',
+  ].join("\n");
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex items-center gap-2 border-b border-[var(--stroke-soft)] px-4 py-3 md:px-5">
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)] hover:bg-[var(--hover)] md:hidden"
+          aria-label="Back"
+        >
+          <Icon name="chevron" size={16} className="rotate-90" />
+        </button>
+        <div className="text-[15px]">{tab === "api" ? "Email API" : "Mail apps"}</div>
+        <div className="ml-auto flex gap-1">
+          <button
+            type="button"
+            onClick={() => onTab("apps")}
+            className={`h-8 rounded-lg px-2.5 text-[12px] ${tab === "apps" ? "bg-[var(--sidebar-sel)] text-[var(--ink)]" : "text-[var(--muted)]"}`}
+          >
+            Apps
+          </button>
+          <button
+            type="button"
+            onClick={() => onTab("api")}
+            className={`h-8 rounded-lg px-2.5 text-[12px] ${tab === "api" ? "bg-[var(--sidebar-sel)] text-[var(--ink)]" : "text-[var(--muted)]"}`}
+          >
+            API
+          </button>
+        </div>
+      </div>
+      <div className="scroll-thin min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 md:px-5">
+        <section data-mail="apps" className="rounded-2xl border border-[var(--stroke-soft)] p-4">
+          <div className="text-[13px]">IMAP and SMTP</div>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
+            {client?.host || "Host"} · IMAP {client?.imap || 993} SSL · SMTP {client?.submit || 587} STARTTLS. Username is {shortBox(mailbox)}.
+            The app asks once to trust this server's certificate.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" onClick={onApple} className="h-9 rounded-lg bg-[var(--accent)] px-3 text-[12.5px] text-[var(--bg)]">
+              Add to Apple Mail
+            </button>
+            <button
+              type="button"
+              onClick={() => onCopy(setupText, "setup")}
+              className="h-9 rounded-lg border border-[var(--stroke)] px-3 text-[12.5px] text-[var(--ink)] hover:bg-[var(--hover)]"
+            >
+              {copied === "setup" ? "Setup copied" : "Copy setup"}
+            </button>
+            <button
+              type="button"
+              onClick={() => onCopy(password, "password")}
+              className="h-9 rounded-lg border border-[var(--stroke)] px-3 text-[12.5px] text-[var(--ink)] hover:bg-[var(--hover)]"
+            >
+              {copied === "password" ? "Password copied" : freshKey ? "Copy API key" : "Copy password"}
+            </button>
+          </div>
+          <p className="mt-3 text-[11.5px] leading-relaxed text-[var(--faint)]">
+            {freshKey
+              ? "This password is your new API key. It works for 31 days."
+              : "This password is your current sign-in. Generate an API key if you want one that lasts 31 days."}
+          </p>
+        </section>
+        <section data-mail="api" className="rounded-2xl border border-[var(--stroke-soft)] p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="text-[13px]">Email API</div>
+            <button
+              type="button"
+              disabled={Boolean(busy)}
+              onClick={onMint}
+              className="h-9 rounded-lg bg-[var(--accent)] px-3 text-[12.5px] text-[var(--bg)] disabled:opacity-50"
+            >
+              {busy === "Creating key" ? "Creating…" : "Generate key"}
+            </button>
+          </div>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--muted)]">
+            A key can list, read, and send mail for 31 days. It is shown once. Making a key needs the wallet sign-in, not another key.
+          </p>
+          {freshKey && (
+            <button
+              type="button"
+              onClick={() => onCopy(freshKey, "fresh")}
+              className="mt-3 w-full break-all rounded-xl border border-[var(--stroke)] bg-[var(--input)] px-3 py-2 text-left text-[12px] text-[var(--ink)]"
+            >
+              {copied === "fresh" ? "Copied" : freshKey}
+            </button>
+          )}
+          <pre className="mt-3 overflow-x-auto whitespace-pre-wrap rounded-xl bg-[var(--input)] px-3 py-2.5 font-mono text-[11.5px] leading-relaxed text-[var(--muted)]">
+            {sample}
+          </pre>
+          <div className="mt-3 space-y-2">
+            {keys.length === 0 && <div className="text-[12.5px] text-[var(--faint)]">No keys yet.</div>}
+            {keys.map((item) => (
+              <div key={item.id} className="flex items-center gap-3 text-[12.5px]">
+                <span className="text-[var(--ink)]">{item.prefix}…</span>
+                <span className="text-[var(--faint)]">
+                  {item.expired ? "Expired" : "Until " + when(item.expiresUtc, true)}
+                </span>
+                <button type="button" onClick={() => onRevoke(item.id)} className="ml-auto text-[var(--muted)] hover:text-[var(--ink)]">
+                  Revoke
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
   );
 }

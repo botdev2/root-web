@@ -77,3 +77,104 @@ export function readMail(token, id) {
 export function sendMail(token, { to, subject, text }) {
   return mailFetch("/v1/send", { token, method: "POST", body: { to, subject, text } });
 }
+
+export function listMailKeys(token) {
+  return mailFetch("/v1/keys", { token });
+}
+
+export function createMailKey(token) {
+  return mailFetch("/v1/keys", { token, method: "POST" });
+}
+
+export function revokeMailKey(token, id) {
+  return mailFetch("/v1/keys/" + encodeURIComponent(id), { token, method: "DELETE" });
+}
+
+function xmlEscape(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function appleMailProfile({ mailbox, host, imap, submit, password }) {
+  const payload = crypto.randomUUID().toUpperCase();
+  const account = crypto.randomUUID().toUpperCase();
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadDisplayName</key>
+  <string>Root Mail</string>
+  <key>PayloadIdentifier</key>
+  <string>sh.useroot.mail.${xmlEscape(payload)}</string>
+  <key>PayloadType</key>
+  <string>Configuration</string>
+  <key>PayloadUUID</key>
+  <string>${xmlEscape(payload)}</string>
+  <key>PayloadVersion</key>
+  <integer>1</integer>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key>
+      <string>com.apple.mail.managed</string>
+      <key>PayloadVersion</key>
+      <integer>1</integer>
+      <key>PayloadIdentifier</key>
+      <string>sh.useroot.mail.account</string>
+      <key>PayloadUUID</key>
+      <string>${xmlEscape(account)}</string>
+      <key>PayloadDisplayName</key>
+      <string>Root Mail</string>
+      <key>EmailAccountDescription</key>
+      <string>Root Mail</string>
+      <key>EmailAccountName</key>
+      <string>Root</string>
+      <key>EmailAccountType</key>
+      <string>EmailTypeIMAP</string>
+      <key>EmailAddress</key>
+      <string>${xmlEscape(mailbox)}</string>
+      <key>IncomingMailServerAuthentication</key>
+      <string>EmailAuthPassword</string>
+      <key>IncomingMailServerHostName</key>
+      <string>${xmlEscape(host)}</string>
+      <key>IncomingMailServerPortNumber</key>
+      <integer>${Number(imap) || 993}</integer>
+      <key>IncomingMailServerUseSSL</key>
+      <true/>
+      <key>IncomingMailServerUsername</key>
+      <string>${xmlEscape(mailbox)}</string>
+      <key>IncomingPassword</key>
+      <string>${xmlEscape(password)}</string>
+      <key>OutgoingMailServerAuthentication</key>
+      <string>EmailAuthPassword</string>
+      <key>OutgoingMailServerHostName</key>
+      <string>${xmlEscape(host)}</string>
+      <key>OutgoingMailServerPortNumber</key>
+      <integer>${Number(submit) || 587}</integer>
+      <key>OutgoingMailServerUseSSL</key>
+      <true/>
+      <key>OutgoingMailServerUsername</key>
+      <string>${xmlEscape(mailbox)}</string>
+      <key>OutgoingPassword</key>
+      <string>${xmlEscape(password)}</string>
+      <key>OutgoingPasswordSameAsIncomingPassword</key>
+      <true/>
+    </dict>
+  </array>
+</dict>
+</plist>
+`;
+}
+
+export function downloadText(filename, text, type) {
+  const blob = new Blob([text], { type: type || "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

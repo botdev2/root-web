@@ -19,6 +19,26 @@ internal static class SelfTest
         var other = "0x2222222222222222222222222222222222222222";
         store.OpenWallet(from);
         var token = store.IssueToken(from);
+        var created = store.CreateKey(from);
+        if (!created.Secret.StartsWith("rm_", StringComparison.Ordinal) || created.ExpiresUtc < DateTimeOffset.UtcNow.AddDays(30))
+        {
+            throw new InvalidOperationException("An API key should last 31 days.");
+        }
+
+        if (!store.TryAuthorize("Bearer " + created.Secret, out var keyed) || keyed != from)
+        {
+            throw new InvalidOperationException("The API key should open the mailbox.");
+        }
+
+        if (!store.TryAuthorize("Bearer " + token, out var still) || still != from)
+        {
+            throw new InvalidOperationException("The wallet session should still open the mailbox.");
+        }
+
+        if (!store.RevokeKey(from, created.Id) || store.TryAuthorize("Bearer " + created.Secret, out _))
+        {
+            throw new InvalidOperationException("A revoked API key should not open the mailbox.");
+        }
         var certificate = MailTls.Load(root, "127.0.0.1");
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var imap = new ImapServer(store, certificate, 1993);

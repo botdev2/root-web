@@ -163,10 +163,15 @@ function placeCard(rect, vw, vh, height) {
 
 export default function MailTour({ step, onBack, onNext, onSkip }) {
   const current = MAIL_TOUR[step] || MAIL_TOUR[0];
+  const body = current.body || "";
   const [spot, setSpot] = useState(null);
   const [box, setBox] = useState({ w: window.innerWidth, h: window.innerHeight });
   const [cardHeight, setCardHeight] = useState(220);
   const [waiting, setWaiting] = useState(false);
+  const [auto, setAuto] = useState(false);
+  const [typed, setTyped] = useState(0);
+  const [typedDone, setTypedDone] = useState(false);
+  const [cursor, setCursor] = useState({ x: -40, y: -40, show: false, tap: 0 });
   const cardRef = useRef(null);
   const nextRef = useRef(onNext);
   nextRef.current = onNext;
@@ -188,6 +193,39 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
   }, [step, current.waitMs]);
 
   useEffect(() => {
+    const text = MAIL_TOUR[step]?.body || "";
+    setTyped(0);
+    setTypedDone(text.length === 0);
+    const stride = Math.max(1, Math.round(text.length / 80));
+    let at = 0;
+    const timer = window.setInterval(() => {
+      at += stride;
+      if (at >= text.length) {
+        setTyped(text.length);
+        setTypedDone(true);
+        window.clearInterval(timer);
+      } else {
+        setTyped(at);
+      }
+    }, 32);
+    return () => window.clearInterval(timer);
+  }, [step]);
+
+  useEffect(() => {
+    if (!auto || waiting || !typedDone) return undefined;
+    const delay = Math.max(1700, body.length * 36);
+    const timer = window.setTimeout(() => nextRef.current(), delay);
+    return () => window.clearTimeout(timer);
+  }, [auto, waiting, typedDone, step, body.length]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setCursor((prev) => (prev.show ? { ...prev, tap: prev.tap + 1 } : prev));
+    }, 980);
+    return () => window.clearTimeout(timer);
+  }, [step]);
+
+  useEffect(() => {
     const node = cardRef.current;
     if (!node || typeof ResizeObserver === "undefined") return undefined;
     const observer = new ResizeObserver(() => setCardHeight(node.offsetHeight || 220));
@@ -200,6 +238,7 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
     const target = current.target;
     if (!target) {
       setSpot(null);
+      setCursor((prev) => ({ ...prev, show: false }));
       return undefined;
     }
     let frame = 0;
@@ -208,20 +247,22 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
         const rect = item.getBoundingClientRect();
         return rect.width > 2 && rect.height > 2;
       });
-      if (!node) {
-        setSpot(null);
-        return;
-      }
+      if (!node) return;
       const rect = node.getBoundingClientRect();
-      const pad = 6;
+      const pad = 12;
       setSpot({
         left: Math.max(8, rect.left - pad),
         top: Math.max(8, rect.top - pad),
         width: rect.width + pad * 2,
         height: rect.height + pad * 2,
-        borderRadius: 16,
-        zIndex: 70,
+        borderRadius: 18,
       });
+      setCursor((prev) => ({
+        ...prev,
+        x: rect.left + Math.min(rect.width * 0.72, rect.width - 18),
+        y: rect.top + rect.height / 2,
+        show: true,
+      }));
     };
     measure();
     const onMove = () => {
@@ -245,21 +286,22 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
       const rect = item.getBoundingClientRect();
       return rect.width > 2 && rect.height > 2;
     });
-    node?.scrollIntoView({ block: "nearest" });
+    node?.scrollIntoView({ block: "center", behavior: "smooth" });
     return undefined;
   }, [current.target, step]);
 
   const progress = ((step + 1) / MAIL_TOUR.length) * 100;
   const card = placeCard(spot, box.w, box.h, cardHeight);
+  const shown = typedDone ? body : body.slice(0, typed);
+  const dim = spot || { left: box.w / 2, top: box.h / 2, width: 0, height: 0, borderRadius: 0 };
   return createPortal(
-    <>
-      {spot && <div className="tour-ring" style={spot} />}
+    <div className="tour-root mail-tour" role="dialog" aria-label="Mail tour">
+      <div className="tour-dim" style={dim} />
+      <div className="tour-ring" style={{ ...dim, opacity: spot ? 1 : 0 }} />
       <div
         ref={cardRef}
         className="tour-card"
-        role="dialog"
-        aria-label="Mail tour"
-        style={{ left: card.left, top: card.top, width: card.width, zIndex: 80 }}
+        style={{ left: card.left, top: card.top, width: card.width }}
       >
         <div className="tour-progress">
           <span style={{ width: progress + "%" }} />
@@ -275,9 +317,15 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
                 Skip
               </button>
             </div>
-            <div key={current.id} className="tour-rise">
+            <div key={current.id}>
               <h3 className="text-[18px] leading-[1.25] tracking-[-0.01em] text-[var(--ink)]">{current.title}</h3>
-              <p className="mt-1.5 text-[13.5px] leading-[1.6] text-[var(--muted)]">{current.body}</p>
+              <p
+                className="mt-1.5 min-h-[3.2em] text-[13.5px] leading-[1.6] text-[var(--muted)]"
+                onClick={() => setTypedDone(true)}
+              >
+                {shown}
+                {!typedDone && <span className="tour-caret" />}
+              </p>
             </div>
             {waiting && (
               <div className="mt-2 flex items-center gap-2 text-[12px] text-[var(--amber)]">
@@ -288,7 +336,7 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
                 <span>{current.wait}</span>
               </div>
             )}
-            <div className="mt-3.5 flex items-center gap-2">
+            <div className="mt-3.5 flex flex-wrap items-center gap-2">
               {step > 0 && !waiting && (
                 <button
                   type="button"
@@ -298,6 +346,15 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
                   Back
                 </button>
               )}
+              <button
+                type="button"
+                onClick={() => setAuto((value) => !value)}
+                className={`h-9 rounded-lg border px-2.5 text-[12px] ${
+                  auto ? "border-[var(--accent)] text-[var(--accent)]" : "border-[var(--stroke)] text-[var(--muted)] hover:bg-[var(--hover)]"
+                }`}
+              >
+                Autoplay{auto ? " · on" : ""}
+              </button>
               <span className="flex-1 text-[11px] tabular-nums text-[var(--faint)]">
                 {step + 1} / {MAIL_TOUR.length}
               </span>
@@ -314,7 +371,13 @@ export default function MailTour({ step, onBack, onNext, onSkip }) {
           </div>
         </div>
       </div>
-    </>,
+      <div className="tour-cursor" style={{ left: cursor.x, top: cursor.y, opacity: cursor.show ? 1 : 0 }} aria-hidden="true">
+        {cursor.tap > 0 && <span key={cursor.tap} className="tour-tap" />}
+        <svg width="22" height="26" viewBox="0 0 22 26" fill="none">
+          <path d="M2 2v19l5.2-4.6 3.4 7.4 3.4-1.6-3.4-7.2H18L2 2z" fill="#fff" stroke="#141210" strokeWidth="1.6" strokeLinejoin="round" />
+        </svg>
+      </div>
+    </div>,
     document.body,
   );
 }

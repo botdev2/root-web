@@ -1015,6 +1015,18 @@ textarea {
   animation: tourCardIn 0.7s var(--tour-ease) both;
 }
 
+/* Mail tour is recorded, so the spotlight and the card travel instead of cutting. */
+.tour-root.mail-tour .tour-dim {
+  box-shadow: 0 0 0 200vmax rgb(4 3 8 / 0.84);
+  transition-duration: 1.15s;
+}
+
+.tour-root.mail-tour .tour-ring,
+.tour-root.mail-tour .tour-card,
+.tour-root.mail-tour .tour-cursor {
+  transition-duration: 1.15s;
+}
+
 @keyframes tourCardIn {
   from {
     opacity: 0;

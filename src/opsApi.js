@@ -31,6 +31,7 @@ export const OPS_PANELS = [
 ];
 
 const SESSION_KEY = "root-web-ops-session";
+export const OPS_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 export const MAX_REPOS = 3;
 export const ABE_WALLET = "0x96bf85e2f144389585eea8fd250e5a8675ff1abe";
 
@@ -52,16 +53,38 @@ function sameWallet(left, right) {
   return a.length === 40 && a === b;
 }
 
+function dropStoredSession() {
+  try {
+    sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* private mode */
+  }
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
 function readRawSession() {
   try {
-    const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY) || "";
-    if (!raw) return null;
-    if (raw.startsWith("{")) {
-      const parsed = JSON.parse(raw);
-      if (parsed?.token && parsed?.address && sameWallet(parsed.address, parsed.address)) return parsed;
+    localStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* private mode */
+  }
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY) || "";
+    if (!raw.startsWith("{")) {
+      if (raw) sessionStorage.removeItem(SESSION_KEY);
       return null;
     }
-    return { token: raw, address: "" };
+    const parsed = JSON.parse(raw);
+    const exp = Number(parsed?.exp);
+    if (!parsed?.token || !parsed?.address || !sameWallet(parsed.address, parsed.address) || !Number.isFinite(exp) || exp <= Date.now()) {
+      sessionStorage.removeItem(SESSION_KEY);
+      return null;
+    }
+    return { token: parsed.token, address: parsed.address, exp };
   } catch {
     return null;
   }
@@ -73,14 +96,24 @@ export function readOpsSession(address) {
   return row.token;
 }
 
-export function writeOpsSession(token, address) {
+export function readOpsBearer(address) {
+  const row = readRawSession();
+  if (!row?.token) return "";
+  if (address && !sameWallet(row.address, address)) return "";
+  return row.token;
+}
+
+export function readOpsWallet() {
+  return readRawSession()?.address || "";
+}
+
+export function writeOpsSession(token, address, exp) {
+  dropStoredSession();
+  if (!token || !sameWallet(address, address)) return;
+  const given = Number(exp);
+  const deadline = Number.isFinite(given) && given > Date.now() ? given : Date.now() + OPS_SESSION_TTL_MS;
   try {
-    sessionStorage.removeItem(SESSION_KEY);
-    if (!token || !sameWallet(address, address)) {
-      localStorage.removeItem(SESSION_KEY);
-      return;
-    }
-    localStorage.setItem(SESSION_KEY, JSON.stringify({ token, address }));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ token, address, exp: deadline }));
   } catch {
     /* private mode */
   }
@@ -122,7 +155,7 @@ export async function claimOpsSession(address) {
     writeOpsSession("", "");
     return "";
   }
-  writeOpsSession(row.token, me.address);
+  writeOpsSession(row.token, me.address, row.exp);
   return row.token;
 }
 

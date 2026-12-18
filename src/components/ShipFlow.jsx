@@ -86,7 +86,9 @@ export default function ShipFlow({ open, onClose, opsToken, onOpsToken, onCreate
     try {
       const next = await signOpsSession(address, signMessageAsync);
       if (next?.challenge) {
-        setFactor(next);
+        const rest = { ...next };
+        delete rest.otpauth;
+        setFactor(rest);
         setCode("");
         setStatus(next.step === "enroll" ? "Add the authenticator on this site, then enter the code." : "Enter the authenticator code.");
         return;

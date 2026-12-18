@@ -4,3 +4,4 @@ dist
 *.md
 mail-server/bin
 mail-server/obj
+_coolify-web-app.sh

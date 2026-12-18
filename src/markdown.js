@@ -1,16 +1,60 @@
 function escapeHtml(value) {
   return String(value)
     .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
 }
 
-function inline(value) {
-  return escapeHtml(value)
-    .replace(/`([^`]+)`/g, "<code>$1</code>")
+function safeHttpUrl(raw) {
+  const value = String(raw || "").trim();
+  if (!value || value.length > 2000) return "";
+  if (/[\u0000-\u0020\u007f"'<>`\\]/.test(value)) return "";
+  let url;
+  try {
+    url = new URL(value);
+  } catch {
+    return "";
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return "";
+  if (url.username || url.password) return "";
+  const href = url.href;
+  if (/[\u0000-\u0020"'<>`\\]/.test(href)) return "";
+  return href;
+}
+
+function formatEscaped(escaped) {
+  return escaped
     .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noreferrer">$1</a>');
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+
+function linkify(value) {
+  const links = [];
+  const marked = String(value)
+    .replace(/\u0001/g, "")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (full, label, href) => {
+      const safe = safeHttpUrl(href);
+      if (!safe) return full;
+      const slot = "\u0001" + links.length + "\u0001";
+      links.push(
+        '<a href="' +
+          escapeHtml(safe) +
+          '" target="_blank" rel="noopener noreferrer">' +
+          formatEscaped(escapeHtml(label)) +
+          "</a>",
+      );
+      return slot;
+    });
+  return formatEscaped(escapeHtml(marked)).replace(/\u0001(\d+)\u0001/g, (_, index) => links[Number(index)] || "");
+}
+
+function inline(value) {
+  const parts = String(value).split("`");
+  return parts
+    .map((part, index) => (index % 2 === 1 ? "<code>" + escapeHtml(part) + "</code>" : linkify(part)))
+    .join("");
 }
 
 function unwrapEscapedSource(source) {

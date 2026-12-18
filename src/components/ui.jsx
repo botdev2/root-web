@@ -105,6 +105,8 @@ export function Field({ label, value, onChange, placeholder, type = "text", tour
         data-tour={tour}
         value={value}
         placeholder={placeholder}
+        autoComplete={type === "password" ? "off" : undefined}
+        spellCheck={type === "password" ? false : undefined}
         onChange={(event) => onChange?.(event.target.value)}
         className="h-10 w-full rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-3 text-[14px] outline-none"
       />

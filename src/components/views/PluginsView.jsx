@@ -93,7 +93,9 @@ export default function PluginsView({ token: boundToken = "", onToken }) {
     try {
       const next = await signOpsSession(address, signMessageAsync);
       if (next?.challenge) {
-        setStep(next);
+        const rest = { ...next };
+        delete rest.otpauth;
+        setStep(rest);
         setCode("");
         notice(next.step === "enroll" ? "Add the Ops authenticator, then enter the code." : "Enter the Ops authenticator code.");
         return;

@@ -140,7 +140,9 @@ export default function OpsView({ token: boundToken = "", onToken }) {
     try {
       const next = await signOpsSession(address, signMessageAsync);
       if (next?.challenge) {
-        setStep(next);
+        const rest = { ...next };
+        delete rest.otpauth;
+        setStep(rest);
         setCode("");
         notice(next.step === "enroll" ? "Add the Ops authenticator, then enter the code." : "Enter the Ops authenticator code.");
         return;
@@ -210,9 +212,15 @@ export default function OpsView({ token: boundToken = "", onToken }) {
       notice("Sign in to Ops first.");
       return;
     }
+    const github = githubToken.trim();
+    if (!github) {
+      notice("Paste a GitHub token first.");
+      return;
+    }
+    setGithubToken("");
     setPublishing(true);
     try {
-      const data = await opsFetch("/api/github/repos", { token, method: "POST", body: { token: githubToken.trim() } });
+      const data = await opsFetch("/api/github/repos", { token, method: "POST", body: { token: github } });
       setGithubRepos(data.repos || []);
       notice(`${(data.repos || []).length} repositories visible to that token.`);
     } catch (error) {
@@ -232,6 +240,12 @@ export default function OpsView({ token: boundToken = "", onToken }) {
       notice("Name the site with at least 2 characters.");
       return;
     }
+    const github = githubToken.trim();
+    if (!github) {
+      notice("Paste a GitHub token first.");
+      return;
+    }
+    setGithubToken("");
     setPublishing(true);
     setAccountError("");
     try {
@@ -245,11 +259,10 @@ export default function OpsView({ token: boundToken = "", onToken }) {
           branch: branch.trim() || "main",
           port: pack === "dist" ? "80" : "3000",
           buildPack: pack,
-          token: githubToken.trim(),
+          token: github,
           autoDeploy: true,
         },
       });
-      setGithubToken("");
       setName("");
       setRepository("");
       notice(data.app?.url ? `Build started. It will be at ${data.app.url}` : "Build started.");
@@ -390,14 +403,8 @@ export default function OpsView({ token: boundToken = "", onToken }) {
             <div className="space-y-3 px-4 py-3">
               {step.step === "enroll" && (
                 <div className="text-[12.5px] leading-5 text-[var(--muted)]">
-                  First sign-in for this address. Add this secret in an authenticator
-                  {step.otpauth ? (
-                    <>
-                      {" "}
-                      or <a className="text-[var(--ink)] underline" href={step.otpauth}>open the otpauth link</a>
-                    </>
-                  ) : null}
-                  . Secret: <span className="text-[var(--ink)]">{step.secret}</span>
+                  First sign-in for this address. Add this secret in an authenticator, then enter the code.
+                  {step.secret ? <div className="mt-2 break-all font-mono text-[12px] text-[var(--ink)]">{step.secret}</div> : null}
                 </div>
               )}
               {step.step === "code" && (

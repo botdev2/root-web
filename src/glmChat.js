@@ -1,14 +1,13 @@
-const ORIGIN = "https://ollama1.57.129.151.80.sslip.io";
+import { readOpsBearer, readOpsWallet } from "./opsApi.js";
+
+// Same origin as the page. chat.useroot.sh proxies /v1 to the store.
+// A direct sslip.io host is swallowed by some ISP DNS filters, and the
+// browser then reports that the store did not answer.
+
+const ORIGIN = "";
 
 export function opsBearer(address) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem("root-web-ops-session") || "null");
-    if (!parsed?.token || !parsed?.address) return "";
-    if (address && String(parsed.address).toLowerCase() !== String(address).toLowerCase()) return "";
-    return parsed.token;
-  } catch {
-    return "";
-  }
+  return readOpsBearer(address);
 }
 
 async function call(path, { address, method = "GET", body } = {}) {
@@ -214,12 +213,12 @@ const reported = new Set();
 /** Tell the Quests service about something done on this page. Quiet if signed out, once per day per event. */
 export function reportQuestEvent(event) {
   try {
-    const session = JSON.parse(localStorage.getItem("root-web-ops-session") || "null");
-    if (!session?.token || !session?.address) return;
-    const stamp = new Date().toISOString().slice(0, 10) + ":" + session.address + ":" + event;
+    const address = readOpsWallet();
+    if (!address || !readOpsBearer(address)) return;
+    const stamp = new Date().toISOString().slice(0, 10) + ":" + address + ":" + event;
     if (reported.has(stamp)) return;
     reported.add(stamp);
-    call("/v1/quests/event", { address: session.address, method: "POST", body: { event } }).catch(() => reported.delete(stamp));
+    call("/v1/quests/event", { address, method: "POST", body: { event } }).catch(() => reported.delete(stamp));
   } catch {
     /* storage unavailable */
   }

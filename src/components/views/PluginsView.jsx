@@ -14,6 +14,7 @@ import {
 import { shortenAddress } from "../../web3/config.js";
 import { readCache, sameData, writeCache } from "../../opsCache.js";
 import { Card, Field, Ghost, Page, Primary, Section } from "../ui.jsx";
+import EnrollSecret from "../EnrollSecret.jsx";
 
 export default function PluginsView({ token: boundToken = "", onToken }) {
   const { notice } = useAppState();
@@ -178,12 +179,11 @@ export default function PluginsView({ token: boundToken = "", onToken }) {
 
       {step && (
         <Card className="mb-4 space-y-3 p-4">
-          <div className="text-[12.5px] leading-5 text-[var(--muted)]">
-            {step.step === "enroll"
-              ? "First sign-in for this address. Add the secret in an authenticator, then enter the code."
-              : "Enter the current code from the Ops authenticator."}
-          </div>
-          {step.step === "enroll" && step.secret && <div className="text-[13px]">{step.secret}</div>}
+          {step.step === "enroll" ? (
+            <EnrollSecret secret={step.secret} address={address} />
+          ) : (
+            <div className="text-[12.5px] leading-5 text-[var(--muted)]">Enter the current code from the Ops authenticator.</div>
+          )}
           <div className="flex flex-wrap items-end gap-2">
             <div className="w-40">
               <Field label="Code" value={code} onChange={setCode} placeholder="123456" />

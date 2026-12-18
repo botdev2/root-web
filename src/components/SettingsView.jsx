@@ -94,7 +94,7 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
           <Card className="mb-5">
             <Row
               label="PALM Market Mode"
-              value="Trading-desk theme, live tape, and a Markets board for PALM and majors. Quotes are DexScreener and CoinGecko — not advice."
+              value="Trading-desk theme and a Markets board. Opening Markets calls public quote and icon hosts, which see this visitor’s IP. Quotes are not advice."
             >
               <Toggle on={marketOn} onClick={() => onMarket?.(!marketOn)} />
             </Row>

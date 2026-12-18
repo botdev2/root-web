@@ -10,34 +10,57 @@ export function loginMessage(address) {
   return "Root Mail\n\nOpen " + mailboxFor(address);
 }
 
+export const MAIL_TOKEN_TTL_MS = 12 * 60 * 60 * 1000;
+
 function tokenKey(address) {
   return "root-mail-token:" + String(address || "").trim().toLowerCase();
 }
 
-export function readMailToken(address) {
+function dropMailToken(address) {
+  const key = tokenKey(address);
   try {
-    const raw = sessionStorage.getItem(tokenKey(address));
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (parsed && parsed.address === String(address || "").trim().toLowerCase() && parsed.token) return parsed.token;
+    sessionStorage.removeItem(key);
   } catch {
     /* ignore */
+  }
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function readMailToken(address) {
+  const wallet = String(address || "").trim().toLowerCase();
+  try {
+    localStorage.removeItem(tokenKey(wallet));
+  } catch {
+    /* ignore */
+  }
+  try {
+    const raw = sessionStorage.getItem(tokenKey(wallet));
+    const parsed = raw ? JSON.parse(raw) : null;
+    const exp = Number(parsed?.exp);
+    if (parsed && parsed.address === wallet && parsed.token && Number.isFinite(exp) && exp > Date.now()) return parsed.token;
+    if (raw) dropMailToken(wallet);
+  } catch {
+    dropMailToken(wallet);
   }
   return "";
 }
 
 export function writeMailToken(address, token, mailbox) {
+  const wallet = String(address).trim().toLowerCase();
+  dropMailToken(wallet);
+  if (!token) return;
   sessionStorage.setItem(
-    tokenKey(address),
-    JSON.stringify({ address: String(address).trim().toLowerCase(), token, mailbox }),
+    tokenKey(wallet),
+    JSON.stringify({ address: wallet, token, mailbox, exp: Date.now() + MAIL_TOKEN_TTL_MS }),
   );
 }
 
 export function clearMailToken(address) {
-  try {
-    sessionStorage.removeItem(tokenKey(address));
-  } catch {
-    /* ignore */
-  }
+  dropMailToken(address);
 }
 
 async function mailFetch(path, { token, method = "GET", body } = {}) {

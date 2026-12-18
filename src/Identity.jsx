@@ -2,13 +2,14 @@ import { createContext, useCallback, useContext, useMemo, useState } from "react
 import { useAppKit } from "@reown/appkit/react";
 import { useAccount, useSignMessage } from "wagmi";
 import LoginDialog from "./components/LoginDialog.jsx";
-import { clearKeyIdentity, createKeyIdentity, importKeyIdentity, readKeyIdentity, signWithKey } from "./keyIdentity.js";
+import { clearKeyIdentity, createKeyIdentity, importKeyIdentity, readKeyStatus, signWithKey, unlockKeyIdentity } from "./keyIdentity.js";
 
 const IdentityContext = createContext(null);
 
 export function IdentityProvider({ children }) {
-  const [key, setKey] = useState(() => readKeyIdentity());
-  const [loginOpen, setLoginOpen] = useState(false);
+  const [stored, setStored] = useState(() => readKeyStatus());
+  const [key, setKey] = useState(null);
+  const [loginOpen, setLoginOpen] = useState(() => Boolean(readKeyStatus()));
   const wagmiAccount = useAccount();
   const { signMessageAsync: walletSign } = useSignMessage();
   const { open } = useAppKit();
@@ -17,9 +18,11 @@ export function IdentityProvider({ children }) {
   const clearKey = useCallback(() => {
     clearKeyIdentity();
     setKey(null);
+    setStored(null);
   }, []);
   const adoptKey = useCallback((next) => {
     setKey(next);
+    setStored(next ? { address: next.address, locked: false, legacy: false } : readKeyStatus());
   }, []);
 
   const value = useMemo(() => {
@@ -48,15 +51,19 @@ export function IdentityProvider({ children }) {
 
   return (
     <IdentityContext.Provider value={value}>
+      <div className="relative h-full">
       {children}
       {loginOpen ? (
         <LoginDialog
-          keyIdentity={key}
+          keyAddress={key?.address || ""}
+          storedKey={stored}
           walletConnected={Boolean(wagmiAccount.isConnected && wagmiAccount.address)}
           walletAddress={wagmiAccount.address || ""}
           onClose={() => setLoginOpen(false)}
-          onCreate={() => adoptKey(createKeyIdentity())}
-          onImport={(raw) => adoptKey(importKeyIdentity(raw))}
+          onCreate={async (passphrase) => adoptKey(await createKeyIdentity(passphrase))}
+          onImport={async (raw, passphrase) => adoptKey(await importKeyIdentity(raw, passphrase))}
+          onUnlock={async (passphrase) => adoptKey(await unlockKeyIdentity(passphrase))}
+          onCopyKey={() => key?.privateKey || ""}
           onClearKey={clearKey}
           onConnectWallet={() => {
             setLoginOpen(false);
@@ -68,6 +75,7 @@ export function IdentityProvider({ children }) {
           }}
         />
       ) : null}
+      </div>
     </IdentityContext.Provider>
   );
 }

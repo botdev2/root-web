@@ -260,8 +260,10 @@ export default function App() {
   const theme = useMemo(() => findTheme(themeId), [themeId]);
   const marketOn = !!prefs?.marketMode;
   const tradesOn = view === "trades";
+  const marketsOpen = view === "markets" || tradesOn;
+  const [marketAsk, setMarketAsk] = useState(false);
   const [book, saveBook] = useTradeBook();
-  const board = useMarketQuotes(marketOn || view === "markets" || tradesOn);
+  const board = useMarketQuotes(marketsOpen);
   const marketTape =
     marketOn || tradesOn
       ? [
@@ -357,22 +359,7 @@ export default function App() {
 
   const enableMarket = (on) => {
     if (on && !marketOn) {
-      try {
-        const already = JSON.parse(localStorage.getItem("root-web-market-prev") || "null");
-        const prevTheme = themeId === MARKET_THEME_ID ? already?.themeId : themeId;
-        const prevWall = themeId === MARKET_THEME_ID ? already?.wallpaperId : wallpaperId;
-        localStorage.setItem(
-          "root-web-market-prev",
-          JSON.stringify({ themeId: prevTheme || DEFAULT_THEME_ID, wallpaperId: prevWall || "none" }),
-        );
-      } catch {
-        /* ignore */
-      }
-      setPrefs?.({ marketMode: true });
-      setThemeId(MARKET_THEME_ID);
-      setWallpaperId("none");
-      setView("markets");
-      notice?.("PALM Market Mode on.");
+      setMarketAsk(true);
       return;
     }
     if (!on && marketOn) {
@@ -388,6 +375,27 @@ export default function App() {
       if (prev?.wallpaperId != null) setWallpaperId(prev.wallpaperId);
       notice?.("PALM Market Mode off.");
     }
+  };
+
+  const confirmMarket = () => {
+    setMarketAsk(false);
+    if (marketOn) return;
+    try {
+      const already = JSON.parse(localStorage.getItem("root-web-market-prev") || "null");
+      const prevTheme = themeId === MARKET_THEME_ID ? already?.themeId : themeId;
+      const prevWall = themeId === MARKET_THEME_ID ? already?.wallpaperId : wallpaperId;
+      localStorage.setItem(
+        "root-web-market-prev",
+        JSON.stringify({ themeId: prevTheme || DEFAULT_THEME_ID, wallpaperId: prevWall || "none" }),
+      );
+    } catch {
+      /* ignore */
+    }
+    setPrefs?.({ marketMode: true });
+    setThemeId(MARKET_THEME_ID);
+    setWallpaperId("none");
+    setView("markets");
+    notice?.("PALM Market Mode on.");
   };
 
   const pickTheme = (id) => {
@@ -2010,7 +2018,7 @@ export default function App() {
                 notice("Thread cleared.");
               }}
             />
-            {(marketOn || tradesOn) && (
+            {marketsOpen && (
               <MarketTape
                 quotes={board.quotes}
                 global={board.global}
@@ -2561,6 +2569,25 @@ export default function App() {
             }
           }}
         />
+      )}
+      {marketAsk && (
+        <div className="gate-veil absolute inset-0 z-[80] flex items-center justify-center px-4" onClick={() => setMarketAsk(false)}>
+          <div className="gate-card fade-up w-[min(460px,96vw)] p-6" onClick={(event) => event.stopPropagation()}>
+            <div className="text-[11px] uppercase tracking-[0.16em] text-[var(--faint)]">Market mode</div>
+            <h2 className="mt-2 text-[24px] leading-none tracking-[-0.03em]">Open Markets?</h2>
+            <p className="mt-4 text-[13.5px] leading-6 text-[var(--muted)]">
+              Markets calls public quote and icon hosts, including Binance, CoinGecko, and jsDelivr. Those hosts see this visitor’s IP address. The page stays off those hosts unless Markets is open.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" onClick={() => setMarketAsk(false)} className="h-9 rounded-lg border border-[var(--stroke)] px-3 text-[12.5px] hover:bg-[var(--hover)]">
+                Cancel
+              </button>
+              <button type="button" onClick={confirmMarket} className="h-9 rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] text-[var(--bg)]">
+                Open Markets
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       <ShipFlow
         open={connectOpen}

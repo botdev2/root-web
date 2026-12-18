@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useIdentity } from "../Identity.jsx";
 import { desktopSeedFiles, projectFolderName } from "../projectSeed.js";
 import { acceptOpsSession, opsFetch, readOpsSession, signOpsSession } from "../opsApi.js";
+import EnrollSecret from "./EnrollSecret.jsx";
 
 export default function AddProjectMenu({ open, token, onToken, onCreate, onTemplates, onClose }) {
   const { address, isConnected, signMessageAsync, openLogin } = useIdentity();
@@ -147,11 +148,7 @@ export default function AddProjectMenu({ open, token, onToken, onCreate, onTempl
             )}
             {step && (
               <div className="mb-3 space-y-2">
-                {step.step === "enroll" && (
-                  <div className="text-[12px] leading-5 text-[var(--muted)]">
-                    Add this authenticator secret, then enter the code. {step.secret}
-                  </div>
-                )}
+                {step.step === "enroll" && <EnrollSecret secret={step.secret} address={address} />}
                 <input
                   value={code}
                   onChange={(event) => setCode(event.target.value)}

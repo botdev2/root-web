@@ -2,38 +2,59 @@ import { useState } from "react";
 import { shortenAddress } from "../web3/config.js";
 
 export default function LoginDialog({
-  keyIdentity,
+  keyAddress,
+  storedKey,
   walletConnected,
   walletAddress,
   onClose,
   onCreate,
   onImport,
+  onUnlock,
+  onCopyKey,
   onClearKey,
   onConnectWallet,
   onUseWallet,
 }) {
-  const [tab, setTab] = useState(keyIdentity ? "key" : "wallet");
+  const locked = Boolean(storedKey?.locked && !keyAddress);
+  const [tab, setTab] = useState(keyAddress || storedKey ? "key" : "wallet");
   const [secret, setSecret] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [revealed, setRevealed] = useState("");
 
   const copy = async (label, value) => {
+    if (!value) return;
     try {
       await navigator.clipboard.writeText(value);
       setCopied(label);
+      if (label === "key") setRevealed("");
     } catch {
+      if (label === "key") setRevealed(value);
       setCopied("");
     }
   };
 
-  const importKey = () => {
+  const run = async (work) => {
     setError("");
+    setBusy(true);
     try {
-      onImport(secret);
+      await work();
       setSecret("");
+      setPassphrase("");
+      setConfirm("");
+      setRevealed("");
     } catch (loadError) {
-      setError(loadError.message || "That key could not be imported.");
+      setError(loadError.message || "That key could not be used.");
+    } finally {
+      setBusy(false);
     }
+  };
+
+  const needConfirm = () => {
+    if (passphrase !== confirm) throw new Error("The passphrases do not match.");
   };
 
   return (
@@ -73,13 +94,13 @@ export default function LoginDialog({
             {walletConnected && walletAddress ? (
               <p className="mt-3 text-[13px] text-[var(--ink)]">Wallet connected · {shortenAddress(walletAddress)}</p>
             ) : null}
-            {keyIdentity ? (
+            {keyAddress ? (
               <p className="mt-3 text-[12.5px] leading-5 text-[var(--muted)]">
                 A browser key is signed in. Use the wallet when you want that address instead.
               </p>
             ) : null}
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              {keyIdentity && walletConnected ? (
+              {keyAddress && walletConnected ? (
                 <button type="button" onClick={onUseWallet} className="h-9 rounded-lg border border-[var(--stroke)] px-3 text-[12.5px] hover:bg-[var(--hover)]">
                   Use this wallet
                 </button>
@@ -92,19 +113,19 @@ export default function LoginDialog({
         ) : (
           <div className="mt-5">
             <p className="text-[13.5px] leading-6 text-[var(--muted)]">
-              A secp256k1 key stays in this browser and becomes an Ethereum address. Hamrin and Ops accept its signature the same way they accept a wallet. Export the key if you want it on another device. Root never stores it.
+              A secp256k1 key is encrypted in this browser with a passphrase and becomes an Ethereum address. Hamrin and Ops accept its signature the same way they accept a wallet. Copy the key if you want it on another device. Root never stores it.
             </p>
-            {keyIdentity ? (
+            {keyAddress ? (
               <div className="mt-4 rounded-xl border border-[var(--stroke)] p-3">
                 <div className="text-[11px] uppercase tracking-wide text-[var(--faint)]">Signed in</div>
-                <div className="mt-1 break-all font-mono text-[12.5px] text-[var(--ink)]">{keyIdentity.address}</div>
-                <div className="mt-3 text-[11px] uppercase tracking-wide text-[var(--faint)]">Private key</div>
-                <div className="mt-1 break-all font-mono text-[11.5px] text-[var(--muted)]">{keyIdentity.privateKey}</div>
+                <div className="mt-1 break-all font-mono text-[12.5px] text-[var(--ink)]">{keyAddress}</div>
+                <p className="mt-3 text-[12.5px] leading-5 text-[var(--muted)]">The private key stays off the screen until you copy it.</p>
+                {revealed ? <div className="mt-2 break-all font-mono text-[11.5px] text-[var(--muted)]">{revealed}</div> : null}
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => copy("address", keyIdentity.address)} className="h-8 rounded-lg border border-[var(--stroke)] px-2.5 text-[12px] hover:bg-[var(--hover)]">
+                  <button type="button" onClick={() => copy("address", keyAddress)} className="h-8 rounded-lg border border-[var(--stroke)] px-2.5 text-[12px] hover:bg-[var(--hover)]">
                     {copied === "address" ? "Copied" : "Copy address"}
                   </button>
-                  <button type="button" onClick={() => copy("key", keyIdentity.privateKey)} className="h-8 rounded-lg border border-[var(--stroke)] px-2.5 text-[12px] hover:bg-[var(--hover)]">
+                  <button type="button" onClick={() => copy("key", onCopyKey?.())} className="h-8 rounded-lg border border-[var(--stroke)] px-2.5 text-[12px] hover:bg-[var(--hover)]">
                     {copied === "key" ? "Copied" : "Copy key"}
                   </button>
                   <button type="button" onClick={onClearKey} className="h-8 rounded-lg border border-[var(--stroke)] px-2.5 text-[12px] hover:bg-[var(--hover)]">
@@ -112,10 +133,90 @@ export default function LoginDialog({
                   </button>
                 </div>
               </div>
+            ) : locked ? (
+              <div className="mt-4">
+                <p className="text-[13px] leading-6 text-[var(--muted)]">
+                  {storedKey?.legacy
+                    ? "This browser still holds an older key. Set a passphrase to encrypt it before it can sign in."
+                    : "A browser key is locked on this device. Enter the passphrase to use it."}
+                </p>
+                <div className="mt-3 break-all font-mono text-[12.5px] text-[var(--ink)]">{storedKey.address}</div>
+                <label className="mt-4 block text-[12px] text-[var(--muted)]">
+                  Passphrase
+                  <input
+                    type="password"
+                    value={passphrase}
+                    onChange={(event) => setPassphrase(event.target.value)}
+                    autoComplete="current-password"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-3 text-[13px] outline-none"
+                  />
+                </label>
+                {storedKey?.legacy ? (
+                  <label className="mt-3 block text-[12px] text-[var(--muted)]">
+                    Confirm passphrase
+                    <input
+                      type="password"
+                      value={confirm}
+                      onChange={(event) => setConfirm(event.target.value)}
+                      autoComplete="new-password"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-3 text-[13px] outline-none"
+                    />
+                  </label>
+                ) : null}
+                {error ? <p className="mt-2 text-[12.5px] text-[var(--rose)]">{error}</p> : null}
+                <div className="mt-3 flex flex-wrap justify-end gap-2">
+                  <button type="button" onClick={onClearKey} className="h-9 rounded-lg border border-[var(--stroke)] px-3 text-[12.5px] hover:bg-[var(--hover)]">
+                    Remove key
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        if (storedKey?.legacy) needConfirm();
+                        await onUnlock(passphrase);
+                      })
+                    }
+                    className="h-9 rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] text-[var(--bg)]"
+                  >
+                    {busy ? "Working…" : storedKey?.legacy ? "Encrypt and unlock" : "Unlock"}
+                  </button>
+                </div>
+              </div>
             ) : (
               <>
-                <button type="button" onClick={onCreate} className="mt-4 h-10 w-full rounded-lg bg-[var(--accent)] text-[13px] text-[var(--bg)]">
-                  Create a key
+                <label className="mt-4 block text-[12px] text-[var(--muted)]">
+                  Passphrase
+                  <input
+                    type="password"
+                    value={passphrase}
+                    onChange={(event) => setPassphrase(event.target.value)}
+                    autoComplete="new-password"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-3 text-[13px] outline-none"
+                  />
+                </label>
+                <label className="mt-3 block text-[12px] text-[var(--muted)]">
+                  Confirm passphrase
+                  <input
+                    type="password"
+                    value={confirm}
+                    onChange={(event) => setConfirm(event.target.value)}
+                    autoComplete="new-password"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[var(--stroke)] bg-[var(--input)] px-3 text-[13px] outline-none"
+                  />
+                </label>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      needConfirm();
+                      await onCreate(passphrase);
+                    })
+                  }
+                  className="mt-4 h-10 w-full rounded-lg bg-[var(--accent)] text-[13px] text-[var(--bg)]"
+                >
+                  {busy ? "Working…" : "Create a key"}
                 </button>
                 <label className="mt-4 block text-[12px] text-[var(--muted)]">
                   Or import a private key
@@ -129,7 +230,17 @@ export default function LoginDialog({
                 </label>
                 {error ? <p className="mt-2 text-[12.5px] text-[var(--rose)]">{error}</p> : null}
                 <div className="mt-3 flex justify-end">
-                  <button type="button" onClick={importKey} className="h-9 rounded-lg border border-[var(--stroke)] px-3 text-[12.5px] hover:bg-[var(--hover)]">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        needConfirm();
+                        await onImport(secret, passphrase);
+                      })
+                    }
+                    className="h-9 rounded-lg border border-[var(--stroke)] px-3 text-[12.5px] hover:bg-[var(--hover)]"
+                  >
                     Import key
                   </button>
                 </div>

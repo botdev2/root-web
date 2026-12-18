@@ -7,6 +7,7 @@ import { projectFolderName } from "../projectSeed.js";
 import { SHIP_KINDS, shipFiles } from "../shipScaffold.js";
 import { authenticatorUrl } from "../version.js";
 import { GUIDE_SEEN_KEY } from "./FirstRunGuide.jsx";
+import EnrollSecret from "./EnrollSecret.jsx";
 
 const STEPS = [
   { id: 1, label: "App" },
@@ -334,12 +335,8 @@ export default function ShipFlow({ open, onClose, opsToken, onOpsToken, onCreate
             )}
             {factor && (
               <div className="mt-3 space-y-2">
-                {factor.step === "enroll" && (
-                  <p className="text-[12.5px] leading-5 text-[var(--muted)]">
-                    Add this secret in the in-app authenticator, then enter the code. {factor.secret}
-                  </p>
-                )}
-                {authHref && (
+                {factor.step === "enroll" ? <EnrollSecret secret={factor.secret} address={address} /> : null}
+                {factor.step !== "enroll" && authHref && (
                   <a href={authHref} className="text-[13px] underline">
                     Open authenticator
                   </a>

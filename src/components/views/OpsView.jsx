@@ -14,6 +14,7 @@ import {
 import { shortenAddress } from "../../web3/config.js";
 import { clearCache, readCache, sameData, writeCache } from "../../opsCache.js";
 import { Card, Field, Ghost, Page, Primary, Row, Section, Skeleton } from "../ui.jsx";
+import EnrollSecret from "../EnrollSecret.jsx";
 
 const POLL_MS = 15000;
 
@@ -52,6 +53,7 @@ export default function OpsView({ token: boundToken = "", onToken }) {
   const [branch, setBranch] = useState("main");
   const [pack, setPack] = useState("nixpacks");
   const [githubToken, setGithubToken] = useState("");
+  const [githubSent, setGithubSent] = useState(false);
   const [githubRepos, setGithubRepos] = useState([]);
   const [publishing, setPublishing] = useState(false);
   const [openSite, setOpenSite] = useState("");
@@ -187,6 +189,7 @@ export default function OpsView({ token: boundToken = "", onToken }) {
     onToken?.("");
     setStep(null);
     setGithubToken("");
+    setGithubSent(false);
     setGithubRepos([]);
     notice("Signed out of Ops on this page.");
   };
@@ -218,6 +221,7 @@ export default function OpsView({ token: boundToken = "", onToken }) {
       return;
     }
     setGithubToken("");
+    setGithubSent(true);
     setPublishing(true);
     try {
       const data = await opsFetch("/api/github/repos", { token, method: "POST", body: { token: github } });
@@ -246,6 +250,7 @@ export default function OpsView({ token: boundToken = "", onToken }) {
       return;
     }
     setGithubToken("");
+    setGithubSent(true);
     setPublishing(true);
     setAccountError("");
     try {
@@ -401,12 +406,7 @@ export default function OpsView({ token: boundToken = "", onToken }) {
           </Row>
           {step && (
             <div className="space-y-3 px-4 py-3">
-              {step.step === "enroll" && (
-                <div className="text-[12.5px] leading-5 text-[var(--muted)]">
-                  First sign-in for this address. Add this secret in an authenticator, then enter the code.
-                  {step.secret ? <div className="mt-2 break-all font-mono text-[12px] text-[var(--ink)]">{step.secret}</div> : null}
-                </div>
-              )}
+              {step.step === "enroll" && <EnrollSecret secret={step.secret} address={address} />}
               {step.step === "code" && (
                 <div className="text-[12.5px] text-[var(--muted)]">Enter the current code from the Ops authenticator.</div>
               )}
@@ -516,7 +516,21 @@ export default function OpsView({ token: boundToken = "", onToken }) {
               </select>
             </label>
           </div>
-          <Field label="GitHub token" value={githubToken} onChange={setGithubToken} type="password" placeholder="ghp_… or github_pat_…" />
+          {githubSent ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-[12.5px] text-[var(--muted)]">The GitHub token was sent to Ops and is no longer on this form.</p>
+              <Ghost
+                onClick={() => {
+                  setGithubSent(false);
+                  setGithubToken("");
+                }}
+              >
+                Paste another token
+              </Ghost>
+            </div>
+          ) : (
+            <Field label="GitHub token" value={githubToken} onChange={setGithubToken} type="password" placeholder="ghp_… or github_pat_…" />
+          )}
           <div className="flex flex-wrap gap-2">
             <Ghost onClick={readGithub}>{publishing ? "Working…" : "List repositories"}</Ghost>
             <Primary onClick={publish}>{publishing ? "Working…" : "Publish"}</Primary>

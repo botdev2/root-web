@@ -244,6 +244,24 @@ internal static class Program
                 return Results.BadRequest(new { error = ex.Message });
             }
         });
+        app.MapGet("/v1/account/data", (HttpRequest request) =>
+        {
+            if (!store.TrySession(request.Headers.Authorization.ToString(), out var wallet))
+            {
+                return Results.Json(new { error = "Open the mailbox with your wallet first." }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            return Results.Json(store.ReadAccountData(wallet));
+        });
+        app.MapPost("/v1/account/wipe", (HttpRequest request) =>
+        {
+            if (!store.TrySession(request.Headers.Authorization.ToString(), out var wallet))
+            {
+                return Results.Json(new { error = "Open the mailbox with your wallet first." }, statusCode: StatusCodes.Status401Unauthorized);
+            }
+
+            return Results.Json(new { ok = true, removed = store.WipeAccount(wallet) });
+        });
         app.MapDelete("/v1/keys/{id}", (string id, HttpRequest request) =>
         {
             if (!store.TrySession(request.Headers.Authorization.ToString(), out var wallet))

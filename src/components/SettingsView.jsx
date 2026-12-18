@@ -6,6 +6,7 @@ import { useLayout } from "../layout.jsx";
 import { useIdentity } from "../Identity.jsx";
 import { formatModelLabel } from "../models.js";
 import { Page, Card, Tabs, Row, Toggle, Ghost, Section, Field, Primary } from "./ui.jsx";
+import DataPrivacyPanel from "./DataPrivacyPanel.jsx";
 
 const TABS = [
   { id: "general", label: "General" },
@@ -335,14 +336,17 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
       )}
 
       {tab === "privacy" && (
-        <Card>
-          <Row label="Privacy Composer" value="Scan prompts before send">
-            <Toggle on={flags.privacy} onClick={() => toggle("privacy")} />
-          </Row>
-          <Row label="Share traces" value={flags.telemetry ? "IP lookup on the Telemetry check" : "IP lookup off"}>
-            <Toggle on={flags.telemetry} onClick={() => toggle("telemetry")} />
-          </Row>
-        </Card>
+        <>
+          <Card>
+            <Row label="Privacy Composer" value="Scan prompts before send">
+              <Toggle on={flags.privacy} onClick={() => toggle("privacy")} />
+            </Row>
+            <Row label="Share traces" value={flags.telemetry ? "IP lookup on the Telemetry check" : "IP lookup off"}>
+              <Toggle on={flags.telemetry} onClick={() => toggle("telemetry")} />
+            </Row>
+          </Card>
+          <DataPrivacyPanel notice={notice} />
+        </>
       )}
 
       {tab === "network" && (

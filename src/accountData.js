@@ -1,0 +1,163 @@
+import { opsFetch, readOpsBearer, readOpsSession } from "./opsApi.js";
+import { loginMessage, openMailSession, readMailToken, writeMailToken, mailboxFor } from "./mailApi.js";
+
+const KEEP_BROWSER = new Set([
+  "root-web-theme",
+  "root-web-wallpaper",
+  "root-web-font",
+  "root-web-appearance-rev",
+]);
+
+function walletKey(address) {
+  return String(address || "").trim().toLowerCase();
+}
+
+async function hamrinFetch(path, { address, method = "GET" } = {}) {
+  const headers = {
+    "content-type": "application/json",
+    "x-wallet": address,
+  };
+  const token = readOpsBearer(address);
+  if (token) headers.authorization = "Bearer " + token;
+  const response = await fetch(path, { method, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || "The conversation store did not answer.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+function storageRows(store, kind) {
+  const items = [];
+  try {
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (!key || !key.startsWith("root-web-")) continue;
+      const value = store.getItem(key) || "";
+      items.push({
+        id: kind + ":" + key,
+        title: key,
+        detail: KEEP_BROWSER.has(key) ? "appearance, kept on wipe" : value.length + " characters",
+        at: "",
+      });
+    }
+  } catch {
+    /* private mode */
+  }
+  return items;
+}
+
+export function readBrowserAccountData() {
+  const local = storageRows(localStorage, "local");
+  const session = storageRows(sessionStorage, "session");
+  const items = [...local, ...session];
+  return {
+    address: "",
+    host: "Browser",
+    stores: [
+      {
+        id: "browser",
+        host: "Browser",
+        label: "This browser",
+        kept: "Session tokens, layout, project files, trades, and an encrypted browser key if you made one. Values are not shown.",
+        count: items.length,
+        oldest: "",
+        newest: "",
+        naturalWipe: "No calendar wipe. These keys stay until you clear site data or run this wipe. Appearance keys are left in place.",
+        items,
+      },
+    ],
+  };
+}
+
+export function wipeBrowserAccountData() {
+  const drop = (store) => {
+    const keys = [];
+    try {
+      for (let i = 0; i < store.length; i += 1) {
+        const key = store.key(i);
+        if (key && key.startsWith("root-web-") && !KEEP_BROWSER.has(key)) keys.push(key);
+      }
+      keys.forEach((key) => store.removeItem(key));
+    } catch {
+      /* private mode */
+    }
+    return keys.length;
+  };
+  return { local: drop(localStorage), session: drop(sessionStorage) };
+}
+
+async function mailTokenFor(address, signMessageAsync) {
+  const existing = readMailToken(address);
+  if (existing) return existing;
+  if (typeof signMessageAsync !== "function") return "";
+  const signature = await signMessageAsync({ message: loginMessage(address) });
+  const opened = await openMailSession({ address, signature });
+  writeMailToken(address, opened.token, opened.mailbox || mailboxFor(address));
+  return opened.token;
+}
+
+async function mailFetch(path, { token, method = "GET" } = {}) {
+  const response = await fetch("/mail" + path, {
+    method,
+    headers: token ? { Authorization: "Bearer " + token } : {},
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(data.error || "Mail is not reachable.");
+    error.status = response.status;
+    throw error;
+  }
+  return data;
+}
+
+export async function readAccountLog(address, signMessageAsync) {
+  const wallet = walletKey(address);
+  const token = readOpsSession(wallet);
+  if (!wallet || !token) {
+    throw new Error("Sign in with this wallet before reading the data log.");
+  }
+  const browser = readBrowserAccountData();
+  const [hamrin, ops, mail] = await Promise.allSettled([
+    hamrinFetch("/v1/account/data", { address: wallet }),
+    opsFetch("/api/account/data", { token }),
+    (async () => {
+      const mailToken = await mailTokenFor(wallet, signMessageAsync);
+      if (!mailToken) throw new Error("Open Mail with this wallet to read the mailbox log.");
+      return mailFetch("/v1/account/data", { token: mailToken });
+    })(),
+  ]);
+  const hosts = [
+    hamrin.status === "fulfilled" ? hamrin.value : { host: "Hamrin", error: hamrin.reason?.message || "Hamrin did not answer.", stores: [] },
+    ops.status === "fulfilled" ? ops.value : { host: "Ops", error: ops.reason?.message || "Ops did not answer.", stores: [] },
+    mail.status === "fulfilled" ? mail.value : { host: "Mail", error: mail.reason?.message || "Mail did not answer.", stores: [] },
+    browser,
+  ];
+  return {
+    address: wallet,
+    at: new Date().toISOString(),
+    hosts,
+    stores: hosts.flatMap((host) => host.stores || []),
+  };
+}
+
+export async function wipeAccountData(address, signMessageAsync) {
+  const wallet = walletKey(address);
+  const token = readOpsSession(wallet);
+  if (!wallet || !token) {
+    throw new Error("Sign in with this wallet before wiping it.");
+  }
+  const hamrin = await hamrinFetch("/v1/account/wipe", { address: wallet, method: "POST" });
+  let mail = { skipped: true };
+  try {
+    const mailToken = await mailTokenFor(wallet, signMessageAsync);
+    if (mailToken) mail = await mailFetch("/v1/account/wipe", { token: mailToken, method: "POST" });
+  } catch (error) {
+    mail = { error: error.message || "Mail could not be wiped." };
+  }
+  const ops = await opsFetch("/api/account/wipe", { token, method: "POST" });
+  const browser = wipeBrowserAccountData();
+  return { hamrin, mail, ops, browser };
+}

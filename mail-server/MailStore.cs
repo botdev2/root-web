@@ -147,6 +147,99 @@ internal sealed class MailStore
         }
     }
 
+    public object ReadAccountData(string wallet)
+    {
+        var owner = MailAddress.NormalizeWallet(wallet) ?? "";
+        var mailbox = MailAddress.Mailbox(owner);
+        var messages = List(mailbox, null);
+        var keys = ListKeys(owner);
+        var oldest = messages.Count == 0 ? "" : messages.Min(item => item.ReceivedUtc).ToString("O");
+        var newest = messages.Count == 0 ? "" : messages.Max(item => item.ReceivedUtc).ToString("O");
+        return new
+        {
+            address = owner,
+            host = "Mail",
+            stores = new object[]
+            {
+                new
+                {
+                    id = "mailbox",
+                    host = "Mail",
+                    label = "Mailbox",
+                    kept = "Encrypted message blobs plus an index of from, to, subject, folder, and time. Message bodies are not listed here.",
+                    count = messages.Count,
+                    oldest,
+                    newest,
+                    naturalWipe = "No calendar wipe. Mail stays until this wipe.",
+                    items = messages.Select(item => new
+                    {
+                        id = item.Id,
+                        title = string.IsNullOrWhiteSpace(item.Subject) ? "(no subject)" : item.Subject,
+                        detail = item.Folder + " · " + item.From,
+                        at = item.ReceivedUtc.ToString("O")
+                    }).ToArray()
+                },
+                new
+                {
+                    id = "keys",
+                    host = "Mail",
+                    label = "Email API keys",
+                    kept = "Key id, prefix, and expiry. The secret itself is not shown.",
+                    count = keys.Count,
+                    oldest = keys.Count == 0 ? "" : keys.Min(item => item.CreatedUtc).ToString("O"),
+                    newest = keys.Count == 0 ? "" : keys.Max(item => item.CreatedUtc).ToString("O"),
+                    naturalWipe = "Each key expires 31 days after it is made. Expired keys stay listed until they are revoked or this wipe.",
+                    items = keys.Select(item => new
+                    {
+                        id = item.Id,
+                        title = item.Prefix,
+                        detail = item.Expired ? "expired" : "expires " + item.ExpiresUtc.ToString("O"),
+                        at = item.CreatedUtc.ToString("O")
+                    }).ToArray()
+                },
+                new
+                {
+                    id = "session",
+                    host = "Mail",
+                    label = "Mail session",
+                    kept = "A mailbox token derived from this address. The token itself is not shown.",
+                    count = 1,
+                    oldest = "",
+                    newest = "",
+                    naturalWipe = "The server token does not expire. The browser drops its copy after 12 hours.",
+                    items = new object[]
+                    {
+                        new { id = "mail-session", title = mailbox, detail = "HMAC session for this address", at = "" }
+                    }
+                }
+            }
+        };
+    }
+
+    public object WipeAccount(string wallet)
+    {
+        var owner = MailAddress.NormalizeWallet(wallet) ?? "";
+        var mailbox = MailAddress.Mailbox(owner);
+        var removedMessages = 0;
+        var removedKeys = 0;
+        lock (gate)
+        {
+            var box = Load(mailbox);
+            removedMessages = box.Messages.Count;
+            var dir = MailboxDir(mailbox);
+            if (Directory.Exists(dir))
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+
+            var all = LoadKeys();
+            removedKeys = all.RemoveAll(row => string.Equals(row.Wallet, owner, StringComparison.OrdinalIgnoreCase));
+            SaveKeys(all);
+        }
+
+        return new { messages = removedMessages, keys = removedKeys };
+    }
+
     public bool RevokeKey(string wallet, string id)
     {
         var owner = MailAddress.NormalizeWallet(wallet) ?? "";

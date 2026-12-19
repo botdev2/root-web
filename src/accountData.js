@@ -1,5 +1,5 @@
 import { opsFetch, readOpsBearer, readOpsSession } from "./opsApi.js";
-import { loginMessage, openMailSession, readMailToken, writeMailToken, mailboxFor } from "./mailApi.js";
+import { loginMessage, openMailSession, readMailToken, writeMailToken, mailboxFor, clearMailToken } from "./mailApi.js";
 
 const KEEP_BROWSER = new Set([
   "root-web-theme",
@@ -12,14 +12,14 @@ function walletKey(address) {
   return String(address || "").trim().toLowerCase();
 }
 
-async function hamrinFetch(path, { address, method = "GET" } = {}) {
+async function hamrinFetch(path, { address, method = "GET", body } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-wallet": address,
   };
   const token = readOpsBearer(address);
   if (token) headers.authorization = "Bearer " + token;
-  const response = await fetch(path, { method, headers });
+  const response = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : undefined });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data.error || "The conversation store did not answer.");
@@ -101,10 +101,14 @@ async function mailTokenFor(address, signMessageAsync) {
   return opened.token;
 }
 
-async function mailFetch(path, { token, method = "GET" } = {}) {
+async function mailFetch(path, { token, method = "GET", body } = {}) {
+  const headers = {};
+  if (token) headers.Authorization = "Bearer " + token;
+  if (body) headers["Content-Type"] = "application/json";
   const response = await fetch("/mail" + path, {
     method,
-    headers: token ? { Authorization: "Bearer " + token } : {},
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
   });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -145,21 +149,29 @@ export async function readAccountLog(address, signMessageAsync) {
   };
 }
 
-export async function wipeAccountData(address, signMessageAsync) {
+export async function wipeAccountData(address, signMessageAsync, selection = {}) {
   const wallet = walletKey(address);
   const token = readOpsSession(wallet);
   if (!wallet || !token) {
     throw new Error("Sign in with this wallet before wiping it.");
   }
-  const hamrin = await hamrinFetch("/v1/account/wipe", { address: wallet, method: "POST" });
+  const hamrinStores = (selection.hamrin || []).filter((id) => id !== "conversations");
+  const opsStores = (selection.ops || []).filter((id) => id !== "repos");
+  const mailStores = selection.mail || [];
+  const hamrin = hamrinStores.length
+    ? await hamrinFetch("/v1/account/wipe", { address: wallet, method: "POST", body: { stores: hamrinStores } })
+    : { skipped: true };
   let mail = { skipped: true };
-  try {
-    const mailToken = await mailTokenFor(wallet, signMessageAsync);
-    if (mailToken) mail = await mailFetch("/v1/account/wipe", { token: mailToken, method: "POST" });
-  } catch (error) {
-    mail = { error: error.message || "Mail could not be wiped." };
+  if (mailStores.length) {
+    try {
+      const mailToken = await mailTokenFor(wallet, signMessageAsync);
+      if (mailToken) mail = await mailFetch("/v1/account/wipe", { token: mailToken, method: "POST", body: { stores: mailStores } });
+    } catch (error) {
+      mail = { error: error.message || "Mail could not be wiped." };
+    }
   }
-  const ops = await opsFetch("/api/account/wipe", { token, method: "POST" });
-  const browser = wipeBrowserAccountData();
+  const ops = opsStores.length ? await opsFetch("/api/account/wipe", { token, method: "POST", body: { stores: opsStores } }) : { skipped: true };
+  const browser = selection.browser ? wipeBrowserAccountData() : { skipped: true };
+  if (selection.mailSession) clearMailToken(wallet);
   return { hamrin, mail, ops, browser };
 }

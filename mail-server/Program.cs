@@ -253,14 +253,21 @@ internal static class Program
 
             return Results.Json(store.ReadAccountData(wallet));
         });
-        app.MapPost("/v1/account/wipe", (HttpRequest request) =>
+        app.MapPost("/v1/account/wipe", async (HttpRequest request) =>
         {
             if (!store.TrySession(request.Headers.Authorization.ToString(), out var wallet))
             {
                 return Results.Json(new { error = "Open the mailbox with your wallet first." }, statusCode: StatusCodes.Status401Unauthorized);
             }
 
-            return Results.Json(new { ok = true, removed = store.WipeAccount(wallet) });
+            string[]? stores = null;
+            if (request.HasJsonContentType())
+            {
+                var body = await request.ReadFromJsonAsync<WipeBody>();
+                stores = body?.Stores;
+            }
+
+            return Results.Json(new { ok = true, removed = store.WipeAccount(wallet, stores) });
         });
         app.MapDelete("/v1/keys/{id}", (string id, HttpRequest request) =>
         {
@@ -449,4 +456,9 @@ internal sealed class SendBody
     public string? To { get; set; }
     public string? Subject { get; set; }
     public string? Text { get; set; }
+}
+
+internal sealed class WipeBody
+{
+    public string[]? Stores { get; set; }
 }

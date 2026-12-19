@@ -219,25 +219,33 @@ internal sealed class MailStore
         };
     }
 
-    public object WipeAccount(string wallet)
+    public object WipeAccount(string wallet, string[]? stores = null)
     {
         var owner = MailAddress.NormalizeWallet(wallet) ?? "";
         var mailbox = MailAddress.Mailbox(owner);
+        var wantMail = stores == null || stores.Contains("mailbox");
+        var wantKeys = stores == null || stores.Contains("keys");
         var removedMessages = 0;
         var removedKeys = 0;
         lock (gate)
         {
-            var box = Load(mailbox);
-            removedMessages = box.Messages.Count;
-            var dir = MailboxDir(mailbox);
-            if (Directory.Exists(dir))
+            if (wantMail)
             {
-                Directory.Delete(dir, recursive: true);
+                var box = Load(mailbox);
+                removedMessages = box.Messages.Count;
+                var dir = MailboxDir(mailbox);
+                if (Directory.Exists(dir))
+                {
+                    Directory.Delete(dir, recursive: true);
+                }
             }
 
-            var all = LoadKeys();
-            removedKeys = all.RemoveAll(row => string.Equals(row.Wallet, owner, StringComparison.OrdinalIgnoreCase));
-            SaveKeys(all);
+            if (wantKeys)
+            {
+                var all = LoadKeys();
+                removedKeys = all.RemoveAll(row => string.Equals(row.Wallet, owner, StringComparison.OrdinalIgnoreCase));
+                SaveKeys(all);
+            }
         }
 
         return new { messages = removedMessages, keys = removedKeys };

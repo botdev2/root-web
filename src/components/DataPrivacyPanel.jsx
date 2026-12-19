@@ -14,6 +14,8 @@ const LEVELS = {
   held: { label: "Stays until wipe", color: "var(--rose)", hint: "No calendar wipe. Only this wipe removes it." },
 };
 
+const LOCKED = new Set(["conversations", "repos"]);
+
 const FILTERS = [
   { id: "all", label: "All stores" },
   { id: "kept", label: "Has data" },
@@ -81,6 +83,97 @@ function itemLine(item) {
   if (!stamp) return detail;
   if (detail.includes(stamp) || (item.at && detail.includes(pretty(item.at)))) return detail;
   return detail ? detail + ", " + stamp : stamp;
+}
+
+function storeKey(store) {
+  return store.host + ":" + store.id;
+}
+
+function WipeDialog({ stores, busy, onClose, onConfirm }) {
+  const locked = stores.filter((store) => LOCKED.has(store.id));
+  const choices = stores.filter((store) => !LOCKED.has(store.id));
+  const [picked, setPicked] = useState(() => new Set());
+  const selected = choices.filter((store) => picked.has(storeKey(store)));
+  const signsOut = selected.some((store) => store.id === "sessions" || store.id === "browser" || store.id === "session");
+
+  const toggle = (store) => {
+    const key = storeKey(store);
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/55 p-4" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Choose what to delete"
+        className="frost-panel flex max-h-[min(720px,90vh)] w-full max-w-lg flex-col rounded-2xl border border-[var(--stroke)] p-5"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 className="text-[18px]">Choose what to delete</h2>
+        <p className="mt-2 text-[13px] leading-5 text-[var(--muted)]">
+          Pick the stores to remove for this address. Chats and Hub repositories stay. Delete those from Chats or Workspace.
+        </p>
+        <div className="mt-3 flex gap-2">
+          <Ghost
+            onClick={() => setPicked(new Set(choices.filter((store) => store.count > 0).map(storeKey)))}
+          >
+            Select all
+          </Ghost>
+          <Ghost onClick={() => setPicked(new Set())}>Clear</Ghost>
+        </div>
+        <div className="scroll-thin mt-3 min-h-0 flex-1 overflow-y-auto rounded-xl border border-[var(--stroke-soft)]">
+          {locked.map((store) => (
+            <label key={storeKey(store)} className="flex items-start gap-3 border-b border-[var(--stroke-soft)] px-3 py-2.5 opacity-70">
+              <input type="checkbox" disabled checked={false} readOnly className="mt-1" />
+              <span className="min-w-0">
+                <span className="block text-[13px]">{store.label}</span>
+                <span className="mt-0.5 block text-[11px] text-[var(--faint)]">
+                  {store.host}, {store.count} kept. Kept here. Delete from {store.id === "conversations" ? "Chats" : "Workspace"}.
+                </span>
+              </span>
+            </label>
+          ))}
+          {choices.map((store) => (
+            <label key={storeKey(store)} className="flex cursor-pointer items-start gap-3 border-b border-[var(--stroke-soft)] px-3 py-2.5 last:border-b-0 hover:bg-[var(--hover)]">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={picked.has(storeKey(store))}
+                disabled={!store.count}
+                onChange={() => toggle(store)}
+              />
+              <span className="min-w-0">
+                <span className="block text-[13px]">{store.label}</span>
+                <span className="mt-0.5 block text-[11px] text-[var(--faint)]">
+                  {store.host}, {store.count} kept, about {sizeLabel(estimateBytes(store))}
+                </span>
+              </span>
+            </label>
+          ))}
+        </div>
+        {signsOut ? (
+          <div className="mt-3 text-[11px] text-[var(--muted)]">Deleting sessions or this browser signs you out.</div>
+        ) : null}
+        <div className="mt-4 flex justify-end gap-2">
+          <Ghost onClick={onClose}>Cancel</Ghost>
+          <button
+            type="button"
+            disabled={!selected.length || busy}
+            onClick={() => onConfirm(selected)}
+            className="h-9 shrink-0 whitespace-nowrap rounded-lg bg-[var(--accent)] px-3.5 text-[12.5px] text-[var(--bg)] disabled:opacity-35"
+          >
+            {busy ? "Deleting" : "Delete selected"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function matchesFilter(store, filter) {
@@ -234,6 +327,7 @@ export default function DataPrivacyPanel({ notice }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [filter, setFilter] = useState("all");
+  const [wipeOpen, setWipeOpen] = useState(false);
   const signedIn = Boolean(address && readOpsSession(address));
   const stores = useMemo(() => log?.stores || [], [log]);
   const visible = useMemo(() => stores.filter((store) => matchesFilter(store, filter)), [stores, filter]);
@@ -265,18 +359,29 @@ export default function DataPrivacyPanel({ notice }) {
     }
   }, [address, signedIn]);
 
-  const wipe = async () => {
+  const wipe = async (selected) => {
     if (!address) return;
-    const typed = window.prompt("This deletes chats, notes, mail, Hub repos, sites, sessions, and this browser's /root data for " + address + ". Type WIPE to continue.");
-    if (typed !== "WIPE") return;
+    const selection = { hamrin: [], ops: [], mail: [], browser: false, mailSession: false };
+    selected.forEach((store) => {
+      if (LOCKED.has(store.id)) return;
+      if (store.host === "Hamrin") selection.hamrin.push(store.id);
+      else if (store.host === "Ops") selection.ops.push(store.id);
+      else if (store.id === "session") selection.mailSession = true;
+      else if (store.host === "Mail") selection.mail.push(store.id);
+      else if (store.host === "Browser") selection.browser = true;
+    });
+    if (!selection.hamrin.length && !selection.ops.length && !selection.mail.length && !selection.browser && !selection.mailSession) return;
     setBusy("wipe");
     setError("");
     try {
-      await wipeAccountData(address, signMessageAsync);
-      notice?.("All stored data for this address was wiped.");
-      window.location.reload();
+      await wipeAccountData(address, signMessageAsync, selection);
+      notice?.("The selected data was deleted. Chats and repositories were kept.");
+      setWipeOpen(false);
+      if (selection.ops.includes("sessions") || selection.browser) window.location.reload();
+      else await load();
     } catch (next) {
       setError(next.message || "The wipe did not finish.");
+    } finally {
       setBusy("");
     }
   };
@@ -312,7 +417,7 @@ export default function DataPrivacyPanel({ notice }) {
               </div>
               <div className="flex shrink-0 gap-2">
                 <Ghost onClick={load}>{busy === "load" ? "Reading" : "Refresh"}</Ghost>
-                <Primary onClick={wipe}>{busy === "wipe" ? "Wiping" : "Wipe"}</Primary>
+                <Primary onClick={() => setWipeOpen(true)}>{busy === "wipe" ? "Wiping" : "Wipe"}</Primary>
               </div>
             </div>
           )}
@@ -357,14 +462,23 @@ export default function DataPrivacyPanel({ notice }) {
         <Section title="Wipe">
           <Card>
             <Row
-              label="Wipe all data for this address"
-              value="Deletes Hamrin chats, notes, credits, and quests; Ops sessions, authenticator, repos, sites, and order rows; the mailbox; and this browser's /root keys. $PALM on Ethereum stays. A registered domain may still exist at the registrar."
+              label="Delete selected data for this address"
+              value="Opens a list so you can choose what to remove. Chats and Hub repositories stay, and have to be deleted from Chats or Workspace. $PALM on Ethereum stays. A registered domain may still exist at the registrar."
             >
-              <Primary onClick={wipe}>{busy === "wipe" ? "Wiping" : "Wipe"}</Primary>
+              <Primary onClick={() => setWipeOpen(true)}>{busy === "wipe" ? "Wiping" : "Wipe"}</Primary>
             </Row>
           </Card>
         </Section>
       )}
+
+      {wipeOpen ? (
+        <WipeDialog
+          stores={stores}
+          busy={busy === "wipe"}
+          onClose={() => busy !== "wipe" && setWipeOpen(false)}
+          onConfirm={wipe}
+        />
+      ) : null}
     </>
   );
 }

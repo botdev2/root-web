@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import {
   CATALOG_MODELS,
+  LOCAL_QWEN_MODEL,
   PRICING_LEGEND,
   SUBSCRIPTION_PROVIDERS,
   formatModelShort,
@@ -15,7 +16,7 @@ const GRADE_COLOR = {
   D: "text-[#e85d6a]",
 };
 
-export default function ModelPicker({ model, onPick, onClose, onOpenSettings }) {
+export default function ModelPicker({ model, onPick, onClose, onOpenSettings, localOnly = false }) {
   const [query, setQuery] = useState("");
   const [openGroups, setOpenGroups] = useState({ claude: true, openai: true, grok: true });
 
@@ -23,10 +24,16 @@ export default function ModelPicker({ model, onPick, onClose, onOpenSettings }) 
     () => CATALOG_MODELS.filter((item) => matchesModelSearch(item.id, item.name, query)),
     [query],
   );
+  const localRows = localOnly
+    ? [
+        { id: "glm-5.2:cloud", name: "Hamrin 1.0", billing: "$PALM credits", grade: "A" },
+        LOCAL_QWEN_MODEL,
+      ].filter((item) => matchesModelSearch(item.id, item.name, query))
+    : [];
 
   return (
     <div className="frost-panel absolute bottom-10 left-0 z-30 w-[min(380px,calc(100vw-2rem))] overflow-hidden rounded-[14px] border border-[var(--stroke)] p-2.5 shadow-xl">
-      <div className="px-1 pb-2 text-[11px] text-[var(--faint)]">{PRICING_LEGEND}</div>
+      <div className="px-1 pb-2 text-[11px] text-[var(--faint)]">{localOnly ? "Hamrin 1.0, or Qwen 3.6 on this PC" : PRICING_LEGEND}</div>
       <input
         autoFocus
         value={query}
@@ -35,7 +42,21 @@ export default function ModelPicker({ model, onPick, onClose, onOpenSettings }) 
         className="mb-1.5 h-9 w-full rounded-[10px] border border-[var(--stroke)] bg-[var(--input)] px-3 text-[13px] outline-none"
       />
       <div className="scroll-thin max-h-[320px] overflow-y-auto">
-        {SUBSCRIPTION_PROVIDERS.map((provider) => {
+        {localOnly
+          ? localRows.map((item) => (
+              <ModelRow
+                key={item.id}
+                id={item.id}
+                title={item.name}
+                detail={item.id === LOCAL_QWEN_MODEL.id ? "This PC" : "Cloud"}
+                billing={item.billing}
+                grade={item.grade}
+                selected={model === item.id}
+                onPick={onPick}
+              />
+            ))
+          : null}
+        {!localOnly && SUBSCRIPTION_PROVIDERS.map((provider) => {
           const rows = provider.models.filter((item) =>
             matchesModelSearch(subId(provider.id, item.api), item.name + " " + provider.label, query),
           );
@@ -70,7 +91,7 @@ export default function ModelPicker({ model, onPick, onClose, onOpenSettings }) 
             </div>
           );
         })}
-        {catalog.map((item) => {
+        {!localOnly && catalog.map((item) => {
           const colon = item.id.lastIndexOf(":");
           const slash = item.id.lastIndexOf("/");
           const leaf = slash >= 0 ? item.id.slice(slash + 1) : item.id;

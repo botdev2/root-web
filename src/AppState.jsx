@@ -65,9 +65,12 @@ export function AppStateProvider({ children }) {
     return SAMPLE_PROJECTS.has(stored) ? "" : stored || "";
   });
   const [toast, setToast] = useState("");
-  const [model, setModelState] = useState("glm-5.2:cloud");
+  const [model, setModelState] = useState(() => {
+    const stored = readStored("root-web-model", "glm-5.2:cloud");
+    return stored === "local/qwen3.6-abliterated" ? stored : "glm-5.2:cloud";
+  });
   const setModel = (id) => {
-    if (id === "glm-5.2:cloud") setModelState("glm-5.2:cloud");
+    if (id === "glm-5.2:cloud" || id === "local/qwen3.6-abliterated") setModelState(id);
   };
   const [mode, setMode] = useState(() => readStored("root-web-mode", "agent"));
   const [fontId, setFontId] = useState(() => readStored("root-web-font", "palm"));

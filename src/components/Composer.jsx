@@ -4,6 +4,9 @@ import { Icon } from "./Icons.jsx";
 import { useAppState } from "../AppState.jsx";
 import { PanelGrip, useLayout, Zone } from "../layout.jsx";
 import { creditTitle, formatCredits } from "../glmChat.js";
+import { canUseLocalQwen, isLocalQwen } from "../localQwen.js";
+import { formatModelShort } from "../models.js";
+import ModelPicker from "./ModelPicker.jsx";
 const MODES = [
   { id: "agent", label: "Agent", icon: "bot" },
   { id: "ask", label: "Ask", icon: "chat" },
@@ -32,13 +35,17 @@ export default function Composer({
   onNewChat,
   marketOn = false,
   tradesOn = false,
+  onOpenSettings,
 }) {
-  const { mode, setMode } = useAppState();
-  const { isConnected, openLogin } = useIdentity();
+  const { mode, setMode, model, setModel } = useAppState();
+  const { isConnected, openLogin, address } = useIdentity();
   const { editing } = useLayout();
   const fileRef = useRef(null);
   const boxRef = useRef(null);
   const [more, setMore] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const abe = canUseLocalQwen(address);
+  const localOn = abe && isLocalQwen(model);
 
   const pool = [
     {
@@ -104,10 +111,29 @@ export default function Composer({
             home: "composer",
             className: "shrink-0",
             node: (
-              <Pill tour="model" title="Hamrin 1.0">
-                <Icon name="cloud" size={14} />
-                <span className="hidden sm:inline">Hamrin 1.0</span>
-              </Pill>
+              <span className="relative inline-flex">
+                <Pill
+                  tour="model"
+                  title={localOn ? "Qwen 3.6 abliterated on this PC" : "Hamrin 1.0"}
+                  onClick={abe ? () => setPicker((open) => !open) : undefined}
+                  active={picker}
+                >
+                  <Icon name={localOn ? "bot" : "cloud"} size={14} />
+                  <span className="hidden sm:inline">{localOn ? formatModelShort(model) : "Hamrin 1.0"}</span>
+                </Pill>
+                {picker && abe ? (
+                  <ModelPicker
+                    model={localOn ? model : "glm-5.2:cloud"}
+                    localOnly
+                    onPick={(id) => {
+                      if (id === "glm-5.2:cloud" || id === "local/qwen3.6-abliterated") setModel(id);
+                      setPicker(false);
+                    }}
+                    onClose={() => setPicker(false)}
+                    onOpenSettings={onOpenSettings}
+                  />
+                ) : null}
+              </span>
             ),
           },
         ]

@@ -4,7 +4,13 @@ import { THEMES, WALLPAPERS } from "../themes.js";
 import { useAppState } from "../AppState.jsx";
 import { useLayout } from "../layout.jsx";
 import { useIdentity } from "../Identity.jsx";
-import { formatModelLabel } from "../models.js";
+import { formatModelLabel, LOCAL_QWEN_ID } from "../models.js";
+import {
+  canUseLocalQwen,
+  probeLocalQwen,
+  readLocalQwenToken,
+  writeLocalQwenToken,
+} from "../localQwen.js";
 import { Page, Card, Tabs, Row, Toggle, Ghost, Section, Field, Primary } from "./ui.jsx";
 import DataPrivacyPanel from "./DataPrivacyPanel.jsx";
 
@@ -30,13 +36,31 @@ const FONTS = [
 
 export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper, initialTab, onPrompt, onLayout, onDemo, marketOn = false, onMarket }) {
   const { custom, reset: resetLayout } = useLayout();
-  const { project, model, fontId, setFontId, notice, prefs, togglePref, setPrefs, videos, upsertVideo, deleteVideo } = useAppState();
-  const { isConnected, openLogin } = useIdentity();
+  const { project, model, setModel, fontId, setFontId, notice, prefs, togglePref, setPrefs, videos, upsertVideo, deleteVideo } = useAppState();
+  const { isConnected, openLogin, address } = useIdentity();
+  const abe = canUseLocalQwen(address);
+  const [localToken, setLocalToken] = useState(() => readLocalQwenToken());
+  const [localHealth, setLocalHealth] = useState(null);
   const [tab, setTab] = useState(initialTab || "appearance");
   const [imagePrompt, setImagePrompt] = useState("");
   const [videoId, setVideoId] = useState(videos[0]?.id || "");
   const flags = prefs;
   const toggle = (key) => togglePref(key);
+
+  useEffect(() => {
+    if (!abe && model === LOCAL_QWEN_ID) setModel("glm-5.2:cloud");
+  }, [abe, model, setModel]);
+
+  useEffect(() => {
+    if (tab !== "models" || !abe) return undefined;
+    let cancelled = false;
+    probeLocalQwen().then((health) => {
+      if (!cancelled) setLocalHealth(health);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [tab, abe]);
 
   const [look, setLook] = useState("");
   const [scheme, setScheme] = useState("all");
@@ -227,9 +251,71 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
       {tab === "models" && (
         <Card>
           {isConnected ? (
-            <Row label="Hamrin 1.0" value="An enhanced open-source model by $PALM (palmaierc.com). The only model on this harness.">
-              <Ghost active>Active</Ghost>
-            </Row>
+            <>
+              <Row label="Hamrin 1.0" value="An enhanced open-source model by $PALM (palmaierc.com).">
+                <Ghost active={model !== LOCAL_QWEN_ID} onClick={() => setModel("glm-5.2:cloud")}>
+                  {model !== LOCAL_QWEN_ID ? "Active" : "Use"}
+                </Ghost>
+              </Row>
+              {abe ? (
+                <>
+                  <Row
+                    label="Qwen 3.6 abliterated"
+                    value={
+                      localHealth?.ok
+                        ? localHealth.loaded
+                          ? "Local server is running and the model is loaded on this PC."
+                          : "Local server is running. Load the model in the Root local Qwen window."
+                        : "Start local-qwen/start.cmd on this PC, then paste the pairing token."
+                    }
+                  >
+                    <Ghost
+                      active={model === LOCAL_QWEN_ID}
+                      onClick={() => {
+                        setModel(LOCAL_QWEN_ID);
+                        notice("Qwen 3.6 on this PC is selected.");
+                      }}
+                    >
+                      {model === LOCAL_QWEN_ID ? "Active" : "Use"}
+                    </Ghost>
+                  </Row>
+                  <div className="space-y-3 px-4 py-3">
+                    <Field
+                      label="Local pairing token"
+                      value={localToken}
+                      onChange={setLocalToken}
+                      placeholder="Paste the token from the local Qwen window"
+                      type="password"
+                    />
+                    <div className="flex flex-wrap gap-2">
+                      <Primary
+                        onClick={() => {
+                          writeLocalQwenToken(localToken);
+                          notice(localToken.trim() ? "Local token saved on this browser." : "Local token cleared.");
+                        }}
+                      >
+                        Save token
+                      </Primary>
+                      <Ghost
+                        onClick={() => {
+                          probeLocalQwen().then((health) => {
+                            setLocalHealth(health);
+                            notice(health?.ok ? "Local Qwen server answered." : "Local Qwen server is not running.");
+                          });
+                        }}
+                      >
+                        Check local server
+                      </Ghost>
+                    </div>
+                    <p className="text-[12px] leading-5 text-[var(--muted)]">
+                      Only this Abe wallet can switch to the local model. The bridge listens on 127.0.0.1 and talks to Ollama on this PC.
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <Row label="Other models" value="This harness stays on Hamrin 1.0 for this wallet." />
+              )}
+            </>
           ) : (
             <Row label="Models" value="Log in to use Hamrin 1.0">
               <Primary onClick={() => openLogin()}>Log in</Primary>

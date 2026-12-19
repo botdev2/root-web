@@ -1,4 +1,5 @@
 import { readPage, searchWeb, sendTurn, writeBrief } from "./glmChat.js";
+import { isLocalQwen, sendLocalQwenTurn } from "./localQwen.js";
 import { createHubProject, deleteHubFile, opsFetch, repoLimit, runHubCommand, writeHubFiles } from "./opsApi.js";
 
 const FENCE = /```(?:ops|json|javascript|js|tool|tools)?\s*([\s\S]*?)```/g;
@@ -91,6 +92,7 @@ export async function runAgentTurn({
   autoprompt = false,
   web = false,
   title = "",
+  model = "",
   allowTools = false,
   marketTape = "",
   onStatus,
@@ -158,6 +160,7 @@ export async function runAgentTurn({
       files,
       autoprompt: step === 0 && autoprompt && !briefed,
       web,
+      model,
     });
     convo = last.conversation?.id || convo;
     if (last?.conversation?.id) onConversation?.(last.conversation);
@@ -225,8 +228,8 @@ export async function runAgentTurn({
   return { result: last, project: current, actions, conversationId: convo, trace: steps.map((step) => ({ ...step, state: "done" })), startedAt, elapsedMs };
 }
 
-function send(address, { conversationId, project, title, mode, text, brain, files, autoprompt, web }) {
-  return sendTurn(address, {
+function send(address, { conversationId, project, title, mode, text, brain, files, autoprompt, web, model }) {
+  const body = {
     conversationId,
     projectId: project?.id || "project",
     projectLabel: project?.label || "",
@@ -238,7 +241,9 @@ function send(address, { conversationId, project, title, mode, text, brain, file
     files,
     autoprompt,
     web: web === true,
-  });
+  };
+  if (isLocalQwen(model)) return sendLocalQwenTurn(address, body);
+  return sendTurn(address, body);
 }
 
 function finishActive(steps) {

@@ -28,6 +28,15 @@ import { dayPartFromDate } from "./dayClock.js";
 import { readCache, writeCache } from "./opsCache.js";
 import { claimOpsSession, createHubProject, deleteHubRepo, hubCloneUrl, hubRepoUrl, opsFetch, readOpsSession, repoLimit, reposForWallet, signOpsSession, walletKey, writeOpsSession } from "./opsApi.js";
 import { automationDue, runAgentTurn, thinkingTitle } from "./agentRun.js";
+import {
+  canUseLocalQwen,
+  createLocalQwenConversation,
+  isLocalQwen,
+  isLocalQwenChat,
+  listLocalQwenConversations,
+  loadLocalQwenConversation,
+} from "./localQwen.js";
+import { LOCAL_QWEN_ID } from "./models.js";
 
 function liveEdited(hub, held) {
   const now = Date.now();
@@ -145,6 +154,8 @@ export default function App() {
     setProjectId,
     mode,
     setMode,
+    model,
+    setModel,
     notice,
     dayTasksEnabled,
     setDayTasksEnabled,
@@ -553,6 +564,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (isLocalQwen(model) && !canUseLocalQwen(address)) setModel?.("glm-5.2:cloud");
+  }, [address, model, setModel]);
+
+  useEffect(() => {
     if (!isConnected || !address) {
       setCloudSessions([]);
       setLocal({});
@@ -567,9 +582,19 @@ export default function App() {
     listConversations(address)
       .then((data) => {
         if (cancelled) return;
-        setCloudSessions((data.conversations || []).filter((item) => item.projectId !== "__avatar__"));
+        const cloud = (data.conversations || []).filter((item) => item.projectId !== "__avatar__");
+        setCloudSessions(cloud);
         setConvoMax(data.maxConversations || 10);
         if (data.dropped?.length) notice?.("Older cloud chats were removed. A wallet keeps " + (data.maxConversations || 10) + ".");
+        if (canUseLocalQwen(address)) {
+          listLocalQwenConversations(address)
+            .then((local) => {
+              if (cancelled) return;
+              const rows = (local.conversations || []).map((item) => ({ ...item, local: true }));
+              setCloudSessions((prev) => [...rows, ...prev.filter((item) => !rows.some((row) => row.id === item.id))]);
+            })
+            .catch(() => {});
+        }
       })
       .catch((error) => {
         if (!cancelled) notice?.(error.message || "Conversations did not load.");
@@ -1028,7 +1053,7 @@ export default function App() {
     setNavOpen(false);
     if (!address || !/^[a-f0-9]{24}$/.test(id || "")) return;
     try {
-      const data = await loadConversation(address, id);
+      const data = isLocalQwenChat(id) ? await loadLocalQwenConversation(address, id) : await loadConversation(address, id);
       const turns = (data.conversation?.turns || []).map((turn) => ({
         role: turn.role,
         text: turn.text,
@@ -1114,7 +1139,8 @@ export default function App() {
       notice("This chat is archived and no longer accepts messages. Start a new chat.");
       return;
     }
-    if (credit && credit.remaining <= 0) {
+    const localTurn = canUseLocalQwen(address) && isLocalQwen(model);
+    if (!localTurn && credit && credit.remaining <= 0) {
       notice(credit.windowAllowance <= 0
         ? "The 0.5 welcome credits are used up. 1,000 $PALM held or staked = 1 credit per 14-day window. Daily challenges in Achievements earn more."
         : "Hamrin credits for this 14-day window are used up. They reset on " + String(credit.resetsAt || "").slice(0, 10) + ".");
@@ -1129,7 +1155,9 @@ export default function App() {
     let id = known ? sessionId : "";
     if (!known) {
       try {
-        const created = await createConversation(address, { title, projectId });
+        const created = localTurn
+          ? await createLocalQwenConversation(address, { title, projectId })
+          : await createConversation(address, { title, projectId });
         id = created?.conversation?.id || "";
         if (!/^[a-f0-9]{24}$/.test(id)) throw new Error("The chat could not be opened.");
         const opened = created.conversation || {};
@@ -1209,6 +1237,7 @@ export default function App() {
         web: desk ? true : webOn,
         marketTape,
         title,
+        model: localTurn ? LOCAL_QWEN_ID : "glm-5.2:cloud",
         onTrace: ({ steps, startedAt, elapsedMs }) => {
           setLocal((prev) => ({
             ...prev,

@@ -46,6 +46,14 @@ export const CATALOG_MODELS = [
   { id: "huihui-qwen3.6-abliterated:q2_k", name: "Qwen 3.6 35B Q2_K", billing: "Free", grade: "B" },
 ];
 
+export const LOCAL_QWEN_ID = "local/qwen3.6-abliterated";
+export const LOCAL_QWEN_MODEL = {
+  id: LOCAL_QWEN_ID,
+  name: "Qwen 3.6 abliterated",
+  billing: "This PC",
+  grade: "B",
+};
+
 export const DEFAULT_MODEL = "glm-5.2:cloud";
 export const PRICING_LEGEND = "Free · Your subscription · Ollama cloud · Credits based";
 
@@ -58,6 +66,7 @@ export function isSubscriptionModel(id) {
 }
 
 export function formatModelLabel(id) {
+  if (id === LOCAL_QWEN_ID) return LOCAL_QWEN_MODEL.name;
   const found = CATALOG_MODELS.find((item) => item.id === id);
   if (found) return found.name;
   for (const provider of SUBSCRIPTION_PROVIDERS) {
@@ -69,6 +78,7 @@ export function formatModelLabel(id) {
 }
 
 export function formatModelShort(id) {
+  if (id === LOCAL_QWEN_ID) return LOCAL_QWEN_MODEL.name;
   const found = CATALOG_MODELS.find((item) => item.id === id);
   if (found) return found.name;
   for (const provider of SUBSCRIPTION_PROVIDERS) {

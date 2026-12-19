@@ -75,6 +75,7 @@ import TitleBar from "./components/TitleBar.jsx";
 import Sidebar from "./components/Sidebar.jsx";
 import SnowLayer from "./components/SnowLayer.jsx";
 import HeaderBar from "./components/HeaderBar.jsx";
+import { VpnProvider, VpnWarning } from "./components/VpnTracker.jsx";
 import HomeView from "./components/HomeView.jsx";
 import ChatView from "./components/ChatView.jsx";
 import SettingsView from "./components/SettingsView.jsx";
@@ -1926,6 +1927,7 @@ export default function App() {
     <div className="relative isolate h-full min-h-0 overflow-hidden">
       {wallpaperId !== "none" && <div className="wallpaper-layer" />}
       {theme.snow && <SnowLayer />}
+      <VpnProvider>
       <div className="shell relative z-[1] flex h-full min-h-0 flex-col text-[var(--ink)]">
             <TitleBar marketOn={marketOn} stats={userStats} />
         <div className="relative flex min-h-0 flex-1">
@@ -2672,6 +2674,8 @@ export default function App() {
           </div>
         </div>
       )}
+      <VpnWarning onTelemetry={() => openView("telemetry")} />
+      </VpnProvider>
     </div>
   );
 }

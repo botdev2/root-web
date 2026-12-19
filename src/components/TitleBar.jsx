@@ -1,4 +1,5 @@
 import LiveUsers from "./LiveUsers.jsx";
+import { VpnBadge } from "./VpnTracker.jsx";
 
 export default function TitleBar({ marketOn = false, stats = null }) {
   return (
@@ -10,7 +11,10 @@ export default function TitleBar({ marketOn = false, stats = null }) {
       <div className="pointer-events-none absolute left-1/2 -translate-x-1/2 text-[11.5px] text-[var(--faint)]">
         {marketOn ? "tape · ticks · PALM" : "useroot.sh"}
       </div>
-      <LiveUsers stats={stats} compact />
+      <div className="flex items-center gap-2">
+        <VpnBadge compact />
+        <LiveUsers stats={stats} compact />
+      </div>
     </div>
   );
 }

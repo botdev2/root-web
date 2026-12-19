@@ -5,6 +5,7 @@ import { creditTitle, formatCredits, PALM_PER_CREDIT } from "../glmChat.js";
 import WalletButton from "./WalletButton.jsx";
 import { PanelGrip, useLayout, Zone } from "../layout.jsx";
 import { APP_VERSION, publicIdUrl } from "../version.js";
+import { VpnBadge } from "./VpnTracker.jsx";
 
 const HEADERS = {
   home: { title: "New Agent" },
@@ -240,6 +241,9 @@ export default function HeaderBar({
             <div className="px-3 py-2 text-[11px] text-[var(--faint)]">Web {APP_VERSION} · mobile</div>
           </div>
         )}
+      </div>
+      <div className="md:hidden">
+        <VpnBadge compact />
       </div>
     </header>
   );

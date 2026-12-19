@@ -595,6 +595,51 @@ function analyzeNetwork({ https, secure, headers, transport, resources, rtc, loo
   };
 }
 
+export async function checkVpnPath() {
+  const [lookup, rtc] = await Promise.all([lookupIp(), webrtcCandidates()]);
+  const publicCandidates = (rtc.candidates || []).filter((item) => item.kind === "public");
+  const covered = Boolean(lookup?.vpn || lookup?.tor);
+  let leak = false;
+  let leakAddress = "";
+  if (lookup?.ip && publicCandidates.length) {
+    const comparable = publicCandidates.filter((item) => sameFamily(item.address, lookup.ip));
+    const clash = comparable.find((item) => addressesDisagree(item.address, lookup.ip));
+    if (clash) {
+      leak = true;
+      leakAddress = clash.address;
+    }
+  }
+  let status = "unknown";
+  let label = "Unchecked";
+  let detail = "The public address could not be checked, so this cannot say whether a VPN is on.";
+  if (lookup?.ip && lookup.partial && !covered) {
+    detail = lookup.ip + " is visible, and this lookup cannot say whether a VPN is on.";
+  } else if (lookup?.ip && covered && leak) {
+    status = "exposed";
+    label = "Exposed";
+    detail = "The page leaves through a VPN or Tor exit, but WebRTC revealed a different public address" + (leakAddress ? ", " + leakAddress : "") + ".";
+  } else if (lookup?.ip && covered) {
+    status = "secure";
+    label = "Secure";
+    detail = lookup.tor
+      ? "The public address is a Tor exit. The site sees the exit, not this browser's own network."
+      : "The public address is flagged as a VPN or relay.";
+  } else if (lookup?.ip) {
+    status = "exposed";
+    label = "Exposed";
+    detail = "This connection is not flagged as a VPN or Tor. The public address is visible to the sites and hosts on the path.";
+  }
+  return {
+    status,
+    label,
+    detail,
+    lookup,
+    leak,
+    leakAddress,
+    checkedAt: new Date().toISOString(),
+  };
+}
+
 export async function runTelemetryCheck({ lookupNetwork }) {
   const cookies = readCookies();
   const trackerCookies = cookies.filter(isTrackerCookie);

@@ -58,7 +58,7 @@ export default function SettingsView({ theme, onTheme, wallpaperId, onWallpaper,
   const wallPaged = usePaged(wallList, 8, { resetKey: needle, startIndex: Math.max(0, wallList.findIndex((item) => item.id === wallpaperId)) });
 
   return (
-    <Page wide>
+    <Page wide={tab !== "privacy"} full={tab === "privacy"}>
       <Tabs tabs={TABS} value={tab} onChange={setTab} />
 
       {tab === "general" && (

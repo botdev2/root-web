@@ -1,0 +1,12 @@
+---
+description: Commit, push, and deploy finished web updates to the live repo
+alwaysApply: true
+---
+
+# Push finished updates live
+
+When a product update in this repo is finished, commit the relevant files, push to the tracked remote, and deploy the live Coolify app so chat.useroot.sh serves the new build.
+
+Do this without waiting for a separate push request. Skip only for pure Q&A, unfinished work, or when the user explicitly says not to push.
+
+Do not commit secrets, local deploy helper scripts, build output, or unrelated dirty files.

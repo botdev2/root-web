@@ -41,6 +41,7 @@ function storageRows(store, kind) {
         title: key,
         detail: KEEP_BROWSER.has(key) ? "appearance, kept on wipe" : value.length + " characters",
         at: "",
+        bytes: key.length + value.length,
       });
     }
   } catch {
@@ -63,6 +64,7 @@ export function readBrowserAccountData() {
         label: "This browser",
         kept: "Session tokens, layout, project files, trades, and an encrypted browser key if you made one. Values are not shown.",
         count: items.length,
+        bytes: items.reduce((sum, item) => sum + (item.bytes || 0), 0),
         oldest: "",
         newest: "",
         naturalWipe: "No calendar wipe. These keys stay until you clear site data or run this wipe. Appearance keys are left in place.",

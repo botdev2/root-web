@@ -1,8 +1,17 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useIdentity } from "../Identity.jsx";
 import { readOpsSession } from "../opsApi.js";
 import { readAccountLog, wipeAccountData } from "../accountData.js";
 import { Card, Ghost, Primary, Row, Section } from "./ui.jsx";
+
+const PAGE = 8;
+
+const LEVELS = {
+  soon: { label: "Drops on its own", color: "var(--green)", hint: "A clock or short expiry clears this." },
+  capped: { label: "Drops at the cap", color: "var(--amber)", hint: "Oldest rows fall off when the cap is hit." },
+  stale: { label: "Expired, still kept", color: "color-mix(in srgb, var(--amber) 55%, var(--rose))", hint: "Past expiry, still on disk until wipe." },
+  held: { label: "Stays until wipe", color: "var(--rose)", hint: "No calendar wipe. Only this wipe removes it." },
+};
 
 function when(value) {
   if (!value) return "—";
@@ -11,12 +20,203 @@ function when(value) {
   return date.toISOString().replace("T", " ").slice(0, 16) + " UTC";
 }
 
+function sizeLabel(bytes) {
+  const n = Math.max(0, Number(bytes) || 0);
+  if (n < 1024) return n + " B";
+  if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10 * 1024 ? 1 : 0) + " KB";
+  return (n / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+function estimateBytes(store) {
+  if (Number.isFinite(store.bytes)) return store.bytes;
+  return (store.items || []).reduce((sum, item) => sum + String(item.title || "").length + String(item.detail || "").length + 48, 0);
+}
+
+function storeWeight(store) {
+  const bytes = estimateBytes(store);
+  if (bytes > 0) return bytes;
+  return store.count ? store.count : 0;
+}
+
+function sessionSplit(store) {
+  if (store.id !== "sessions") return "";
+  const items = store.items || [];
+  if (!items.length) return "";
+  const expired = items.filter((item) => /expired/i.test(item.title || "")).length;
+  return items.length - expired + " live · " + expired + " expired";
+}
+
+function retentionOf(store) {
+  const items = store.items || [];
+  if (store.id === "memory") return "soon";
+  if (store.id === "conversations") return "capped";
+  if (store.id === "keys") return items.some((item) => /expired/i.test(item.detail || "")) ? "stale" : "soon";
+  if (store.id === "sessions") {
+    const expired = items.filter((item) => /expired/i.test(item.title || "")).length;
+    if (expired && expired === items.length) return "stale";
+    if (expired) return "stale";
+    return "soon";
+  }
+  return "held";
+}
+
+function pretty(text) {
+  return String(text || "").replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (iso) => when(iso));
+}
+
+function itemLine(item) {
+  const detail = pretty(item.detail);
+  const stamp = item.at ? when(item.at) : "";
+  if (!stamp || stamp === "—") return detail;
+  if (detail.includes(stamp) || (item.at && detail.includes(pretty(item.at)))) return detail;
+  return detail ? detail + " · " + stamp : stamp;
+}
+
+function RetentionBar({ stores }) {
+  const totals = { soon: 0, capped: 0, stale: 0, held: 0 };
+  const sizes = { soon: 0, capped: 0, stale: 0, held: 0 };
+  let bytes = 0;
+  stores.forEach((store) => {
+    const level = retentionOf(store);
+    totals[level] += storeWeight(store);
+    sizes[level] += estimateBytes(store);
+    bytes += estimateBytes(store);
+  });
+  const weight = Object.values(totals).reduce((sum, value) => sum + value, 0) || 1;
+  const heldShare = bytes ? Math.round((sizes.held / bytes) * 100) : 0;
+  return (
+    <Card className="mb-3 px-4 py-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <div className="text-[13px]">About {sizeLabel(bytes)} kept for this address</div>
+          <div className="mt-0.5 text-[11px] leading-4 text-[var(--muted)]">
+            Bar width follows approximate size. {heldShare}% of that size stays until you wipe.
+          </div>
+        </div>
+        <div className="text-[11px] text-[var(--faint)]">{stores.length} stores</div>
+      </div>
+      <div className="mt-3 flex h-3 overflow-hidden rounded-full bg-[var(--stroke-soft)]">
+        {Object.entries(LEVELS).map(([id, level]) =>
+          totals[id] ? (
+            <div
+              key={id}
+              title={level.label + " · about " + sizeLabel(sizes[id])}
+              style={{ width: (totals[id] / weight) * 100 + "%", background: level.color }}
+            />
+          ) : null,
+        )}
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+        {Object.entries(LEVELS).map(([id, level]) => (
+          <div key={id} className="rounded-lg border border-[var(--stroke-soft)] px-2.5 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-[11px]" style={{ color: level.color }}>
+                <span className="h-2 w-2 rounded-full" style={{ background: level.color }} />
+                {level.label}
+              </span>
+              <span className="text-[11px] text-[var(--muted)]">{sizeLabel(sizes[id])}</span>
+            </div>
+            <div className="mt-1 text-[10px] leading-4 text-[var(--faint)]">{level.hint}</div>
+          </div>
+        ))}
+      </div>
+    </Card>
+  );
+}
+
+function StoreCard({ store }) {
+  const [page, setPage] = useState(0);
+  const items = store.items || [];
+  const pages = Math.max(1, Math.ceil(items.length / PAGE));
+  const current = Math.min(page, pages - 1);
+  const slice = items.slice(current * PAGE, current * PAGE + PAGE);
+  const level = LEVELS[retentionOf(store)];
+  const bytes = estimateBytes(store);
+  const split = sessionSplit(store);
+
+  useEffect(() => {
+    setPage(0);
+  }, [store.id, store.host, items.length]);
+
+  return (
+    <Card className="flex min-h-0 flex-col overflow-hidden">
+      <div className="h-1" style={{ background: level.color }} />
+      <div className="border-b border-[var(--stroke-soft)] px-3 py-2.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="text-[13px]">
+            {store.host} · {store.label}
+          </div>
+          <div className="shrink-0 text-right text-[12px] text-[var(--muted)]">
+            <div>{store.count} kept</div>
+            <div className="text-[11px] text-[var(--faint)]">about {sizeLabel(bytes)}</div>
+          </div>
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          <span className="rounded-full px-2 py-0.5 text-[10px]" style={{ color: level.color, background: "color-mix(in srgb, " + level.color + " 16%, transparent)" }}>
+            {level.label}
+          </span>
+          {split ? <span className="text-[11px] text-[var(--faint)]">{split}</span> : null}
+        </div>
+        <div className="mt-1 text-[11px] leading-4 text-[var(--faint)]">
+          {store.oldest ? "oldest " + when(store.oldest) : "no oldest"}
+          {" · "}
+          {store.newest ? "newest " + when(store.newest) : "no newest"}
+        </div>
+        <div className="mt-1 text-[11px] leading-4 text-[var(--muted)]">{store.naturalWipe}</div>
+      </div>
+      <div className="min-h-0 flex-1 px-3 py-1">
+        {slice.length === 0 ? (
+          <div className="py-2 text-[11px] text-[var(--faint)]">Nothing stored here right now.</div>
+        ) : (
+          slice.map((item) => (
+            <div key={item.id} className="border-b border-[var(--stroke-soft)] py-1.5 last:border-b-0">
+              <div className="truncate text-[12px]">{item.title}</div>
+              <div className="truncate text-[11px] text-[var(--muted)]">{itemLine(item)}</div>
+            </div>
+          ))
+        )}
+      </div>
+      {pages > 1 ? (
+        <div className="flex items-center justify-between border-t border-[var(--stroke-soft)] px-3 py-2">
+          <div className="text-[11px] text-[var(--faint)]">
+            {current * PAGE + 1}–{Math.min(items.length, (current + 1) * PAGE)} of {items.length}
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={current === 0}
+              onClick={() => setPage(current - 1)}
+              className="flex h-7 min-w-7 items-center justify-center rounded-lg border border-[var(--stroke)] px-2 text-[12px] text-[var(--muted)] hover:bg-[var(--hover)] disabled:opacity-35"
+              aria-label="Previous page"
+            >
+              ‹
+            </button>
+            <span className="min-w-10 text-center text-[11px] text-[var(--muted)]">
+              {current + 1}/{pages}
+            </span>
+            <button
+              type="button"
+              disabled={current >= pages - 1}
+              onClick={() => setPage(current + 1)}
+              className="flex h-7 min-w-7 items-center justify-center rounded-lg border border-[var(--stroke)] px-2 text-[12px] text-[var(--muted)] hover:bg-[var(--hover)] disabled:opacity-35"
+              aria-label="Next page"
+            >
+              ›
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
 export default function DataPrivacyPanel({ notice }) {
   const { address, isConnected, openLogin, signMessageAsync } = useIdentity();
   const [log, setLog] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const signedIn = Boolean(address && readOpsSession(address));
+  const stores = useMemo(() => log?.stores || [], [log]);
 
   const load = async () => {
     if (!address) return;
@@ -76,7 +276,7 @@ export default function DataPrivacyPanel({ notice }) {
                 <div className="truncate text-[13px]">{address}</div>
                 <div className="mt-0.5 text-[11px] text-[var(--muted)]">
                   {log?.at ? "Read " + when(log.at) : "Reading the live stores"}
-                  {log?.stores?.length ? " · " + log.stores.length + " stores" : ""}
+                  {stores.length ? " · " + stores.length + " stores" : ""}
                 </div>
                 {error ? <div className="mt-1 text-[11px] text-[var(--muted)]">{error}</div> : null}
                 {hostErrors.map((host) => (
@@ -94,41 +294,12 @@ export default function DataPrivacyPanel({ notice }) {
         </Card>
       </Section>
 
-      {log?.stores?.length ? (
+      {stores.length ? (
         <Section title="What is stored, and when it drops on its own">
+          <RetentionBar stores={stores} />
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {log.stores.map((store) => (
-              <Card key={store.host + ":" + store.id} className="flex min-h-0 flex-col">
-                <div className="border-b border-[var(--stroke-soft)] px-3 py-2.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="text-[13px]">
-                      {store.host} · {store.label}
-                    </div>
-                    <div className="shrink-0 text-[12px] text-[var(--muted)]">{store.count} kept</div>
-                  </div>
-                  <div className="mt-1 text-[11px] leading-4 text-[var(--faint)]">
-                    {store.oldest ? "oldest " + when(store.oldest) : "no oldest"}
-                    {" · "}
-                    {store.newest ? "newest " + when(store.newest) : "no newest"}
-                  </div>
-                  <div className="mt-1 text-[11px] leading-4 text-[var(--muted)]">{store.naturalWipe}</div>
-                </div>
-                <div className="min-h-0 flex-1 px-3 py-2">
-                  {(store.items || []).length === 0 ? (
-                    <div className="text-[11px] text-[var(--faint)]">Nothing stored here right now.</div>
-                  ) : (
-                    (store.items || []).map((item) => (
-                      <div key={item.id} className="border-b border-[var(--stroke-soft)] py-1.5 last:border-b-0">
-                        <div className="truncate text-[12px]">{item.title}</div>
-                        <div className="truncate text-[11px] text-[var(--muted)]">
-                          {item.detail}
-                          {item.at ? " · " + when(item.at) : ""}
-                        </div>
-                      </div>
-                    ))
-                  )}
-                </div>
-              </Card>
+            {stores.map((store) => (
+              <StoreCard key={store.host + ":" + store.id} store={store} />
             ))}
           </div>
         </Section>

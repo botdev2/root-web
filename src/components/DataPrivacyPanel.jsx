@@ -5,6 +5,7 @@ import { readAccountLog, wipeAccountData } from "../accountData.js";
 import { Card, Ghost, Primary, Row, Section } from "./ui.jsx";
 
 const PAGE = 8;
+const HOSTS = ["Hamrin", "Ops", "Mail", "Browser"];
 
 const LEVELS = {
   soon: { label: "Drops on its own", color: "var(--green)", hint: "A clock or short expiry clears this." },
@@ -13,8 +14,17 @@ const LEVELS = {
   held: { label: "Stays until wipe", color: "var(--rose)", hint: "No calendar wipe. Only this wipe removes it." },
 };
 
+const FILTERS = [
+  { id: "all", label: "All stores" },
+  { id: "kept", label: "Has data" },
+  { id: "soon", label: "Drops on its own" },
+  { id: "capped", label: "Drops at the cap" },
+  { id: "stale", label: "Expired, still kept" },
+  { id: "held", label: "Stays until wipe" },
+];
+
 function when(value) {
-  if (!value) return "—";
+  if (!value) return "";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return String(value);
   return date.toISOString().replace("T", " ").slice(0, 16) + " UTC";
@@ -43,7 +53,7 @@ function sessionSplit(store) {
   const items = store.items || [];
   if (!items.length) return "";
   const expired = items.filter((item) => /expired/i.test(item.title || "")).length;
-  return items.length - expired + " live · " + expired + " expired";
+  return items.length - expired + " live, " + expired + " expired";
 }
 
 function retentionOf(store) {
@@ -53,7 +63,6 @@ function retentionOf(store) {
   if (store.id === "keys") return items.some((item) => /expired/i.test(item.detail || "")) ? "stale" : "soon";
   if (store.id === "sessions") {
     const expired = items.filter((item) => /expired/i.test(item.title || "")).length;
-    if (expired && expired === items.length) return "stale";
     if (expired) return "stale";
     return "soon";
   }
@@ -61,15 +70,23 @@ function retentionOf(store) {
 }
 
 function pretty(text) {
-  return String(text || "").replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (iso) => when(iso));
+  return String(text || "")
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (iso) => when(iso) || iso)
+    .replace(/\s*·\s*/g, ", ");
 }
 
 function itemLine(item) {
   const detail = pretty(item.detail);
   const stamp = item.at ? when(item.at) : "";
-  if (!stamp || stamp === "—") return detail;
+  if (!stamp) return detail;
   if (detail.includes(stamp) || (item.at && detail.includes(pretty(item.at)))) return detail;
-  return detail ? detail + " · " + stamp : stamp;
+  return detail ? detail + ", " + stamp : stamp;
+}
+
+function matchesFilter(store, filter) {
+  if (filter === "all") return true;
+  if (filter === "kept") return (store.count || 0) > 0;
+  return retentionOf(store) === filter;
 }
 
 function RetentionBar({ stores }) {
@@ -100,7 +117,7 @@ function RetentionBar({ stores }) {
           totals[id] ? (
             <div
               key={id}
-              title={level.label + " · about " + sizeLabel(sizes[id])}
+              title={level.label + ", about " + sizeLabel(sizes[id])}
               style={{ width: (totals[id] / weight) * 100 + "%", background: level.color }}
             />
           ) : null,
@@ -133,6 +150,8 @@ function StoreCard({ store }) {
   const level = LEVELS[retentionOf(store)];
   const bytes = estimateBytes(store);
   const split = sessionSplit(store);
+  const oldest = when(store.oldest);
+  const newest = when(store.newest);
 
   useEffect(() => {
     setPage(0);
@@ -143,9 +162,7 @@ function StoreCard({ store }) {
       <div className="h-1" style={{ background: level.color }} />
       <div className="border-b border-[var(--stroke-soft)] px-3 py-2.5">
         <div className="flex items-start justify-between gap-2">
-          <div className="text-[13px]">
-            {store.host} · {store.label}
-          </div>
+          <div className="text-[13px]">{store.label}</div>
           <div className="shrink-0 text-right text-[12px] text-[var(--muted)]">
             <div>{store.count} kept</div>
             <div className="text-[11px] text-[var(--faint)]">about {sizeLabel(bytes)}</div>
@@ -157,12 +174,13 @@ function StoreCard({ store }) {
           </span>
           {split ? <span className="text-[11px] text-[var(--faint)]">{split}</span> : null}
         </div>
-        <div className="mt-1 text-[11px] leading-4 text-[var(--faint)]">
-          {store.oldest ? "oldest " + when(store.oldest) : "no oldest"}
-          {" · "}
-          {store.newest ? "newest " + when(store.newest) : "no newest"}
-        </div>
-        <div className="mt-1 text-[11px] leading-4 text-[var(--muted)]">{store.naturalWipe}</div>
+        {oldest || newest ? (
+          <div className="mt-1.5 space-y-0.5 text-[11px] leading-4 text-[var(--faint)]">
+            {oldest ? <div>Oldest {oldest}</div> : null}
+            {newest ? <div>Newest {newest}</div> : null}
+          </div>
+        ) : null}
+        <div className="mt-1.5 text-[11px] leading-4 text-[var(--muted)]">{pretty(store.naturalWipe)}</div>
       </div>
       <div className="min-h-0 flex-1 px-3 py-1">
         {slice.length === 0 ? (
@@ -170,7 +188,7 @@ function StoreCard({ store }) {
         ) : (
           slice.map((item) => (
             <div key={item.id} className="border-b border-[var(--stroke-soft)] py-1.5 last:border-b-0">
-              <div className="truncate text-[12px]">{item.title}</div>
+              <div className="truncate text-[12px]">{pretty(item.title)}</div>
               <div className="truncate text-[11px] text-[var(--muted)]">{itemLine(item)}</div>
             </div>
           ))
@@ -179,7 +197,7 @@ function StoreCard({ store }) {
       {pages > 1 ? (
         <div className="flex items-center justify-between border-t border-[var(--stroke-soft)] px-3 py-2">
           <div className="text-[11px] text-[var(--faint)]">
-            {current * PAGE + 1}–{Math.min(items.length, (current + 1) * PAGE)} of {items.length}
+            {current * PAGE + 1} to {Math.min(items.length, (current + 1) * PAGE)} of {items.length}
           </div>
           <div className="flex items-center gap-1">
             <button
@@ -215,8 +233,15 @@ export default function DataPrivacyPanel({ notice }) {
   const [log, setLog] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [filter, setFilter] = useState("all");
   const signedIn = Boolean(address && readOpsSession(address));
   const stores = useMemo(() => log?.stores || [], [log]);
+  const visible = useMemo(() => stores.filter((store) => matchesFilter(store, filter)), [stores, filter]);
+  const grouped = useMemo(() => {
+    const known = HOSTS.map((host) => ({ host, stores: visible.filter((store) => store.host === host) })).filter((group) => group.stores.length);
+    const extra = visible.filter((store) => !HOSTS.includes(store.host));
+    return extra.length ? [...known, { host: "Other", stores: extra }] : known;
+  }, [visible]);
 
   const load = async () => {
     if (!address) return;
@@ -276,7 +301,7 @@ export default function DataPrivacyPanel({ notice }) {
                 <div className="truncate text-[13px]">{address}</div>
                 <div className="mt-0.5 text-[11px] text-[var(--muted)]">
                   {log?.at ? "Read " + when(log.at) : "Reading the live stores"}
-                  {stores.length ? " · " + stores.length + " stores" : ""}
+                  {stores.length ? ", " + stores.length + " stores" : ""}
                 </div>
                 {error ? <div className="mt-1 text-[11px] text-[var(--muted)]">{error}</div> : null}
                 {hostErrors.map((host) => (
@@ -297,11 +322,34 @@ export default function DataPrivacyPanel({ notice }) {
       {stores.length ? (
         <Section title="What is stored, and when it drops on its own">
           <RetentionBar stores={stores} />
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {stores.map((store) => (
-              <StoreCard key={store.host + ":" + store.id} store={store} />
+          <div className="mb-3 flex flex-wrap gap-1">
+            {FILTERS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={`h-8 rounded-lg px-2.5 text-[11px] ${
+                  filter === item.id ? "bg-[var(--sidebar-sel)] text-[var(--ink)]" : "text-[var(--muted)] hover:bg-[var(--hover)]"
+                }`}
+              >
+                {item.label}
+              </button>
             ))}
           </div>
+          {grouped.length ? (
+            grouped.map((group) => (
+              <div key={group.host} className="mb-4">
+                <div className="mb-2 text-[12px] text-[var(--faint)]">{group.host}</div>
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {group.stores.map((store) => (
+                    <StoreCard key={store.host + ":" + store.id} store={store} />
+                  ))}
+                </div>
+              </div>
+            ))
+          ) : (
+            <Card className="px-4 py-3 text-[12px] text-[var(--muted)]">No stores match this filter.</Card>
+          )}
         </Section>
       ) : null}
 

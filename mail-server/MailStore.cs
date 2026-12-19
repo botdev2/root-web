@@ -176,7 +176,7 @@ internal sealed class MailStore
                     {
                         id = item.Id,
                         title = string.IsNullOrWhiteSpace(item.Subject) ? "(no subject)" : item.Subject,
-                        detail = item.Folder + " · " + item.From,
+                        detail = item.Folder + ", " + item.From,
                         at = item.ReceivedUtc.ToString("O")
                     }).ToArray()
                 },
